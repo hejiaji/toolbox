@@ -96,7 +96,7 @@ export const VIDEO_LIBRARY = [
       "An unconventional prosecutor brings his own approach to Tokyo's justice system, winning over his skeptical colleagues as he investigates difficult cases. A Japanese drama starring Takuya Kimura and Takako Matsu.",
     category: "TV Shows",
     thumbnail: "https://fujicreative.co.jp/forBuyers/wp-content/uploads/2022/06/2_0223.jpg",
-    episodes: Array.from({ length: 10 }, (_, index) => {
+    episodes: Array.from({ length: 11 }, (_, index) => {
       const number = index + 1;
       return {
         number,
