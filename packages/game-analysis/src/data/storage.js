@@ -159,7 +159,7 @@ const processRetryQueue = async () => {
  * Merging ensures any local writes that haven't synced yet are preserved.
  * Returns the merged data, or falls back to localStorage if Sheets is not configured.
  */
-export const syncFromSheets = async () => {
+export const syncFromSheets = async ({ throwOnError = false } = {}) => {
     if (!isGoogleSheetsEnabled()) {
         return loadData();
     }
@@ -224,8 +224,10 @@ export const syncFromSheets = async () => {
             saveData(merged);
             return merged;
         }
+        if (throwOnError) throw new Error("Google Sheets returned no data");
     } catch (err) {
         console.warn("Failed to sync from Google Sheets, using local cache:", err);
+        if (throwOnError) throw err;
     }
     return loadData();
 };

@@ -223,7 +223,8 @@ const AppLayout = () => {
     }, [location]);
 
     useDocumentMeta(location.pathname);
-    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video");
+    const isNightfall = location.pathname === "/game-analysis/analytics";
+    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall;
     const showIndex = location.pathname === "/";
     const isVideo = location.pathname.startsWith("/video");
 
@@ -261,7 +262,7 @@ const AppLayout = () => {
                     )}
                 </header>
             ) : null}
-            <main className="app-main" style={isVideo ? { padding: 0 } : {}}>
+            <main className="app-main" style={isVideo || isNightfall ? { padding: 0 } : {}}>
                 {showIndex ? <ToolIndex /> : null}
                 <Routes />
             </main>
