@@ -12,7 +12,10 @@
   border: 1px solid var(--chrome-border);
   border-radius: 14px;
 }
-.dl-form label { display: block; margin-bottom: 8px; font-weight: 600; }
+.dl-field-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.dl-form label { font-weight: 600; }
+.dl-form .dl-paste { padding: 8px 14px; color: #164aae; }
+.dl-paste-hint:not(:empty) { margin: 0 0 12px; color: var(--chrome-muted); }
 .dl-form textarea, .dl-manual {
   display: block;
   width: 100%;
@@ -46,9 +49,7 @@
 .dl-result-header, .dl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .dl-result-header { justify-content: space-between; }
 .dl-result h2 { margin: 0; font-size: 19px; }
-.dl-link, .dl-text-button { color: #164aae; text-decoration: underline; text-underline-offset: 3px; }
-.dl-link { display: inline-flex; align-items: center; min-height: 44px; }
-.dl-text-button { min-height: 44px; padding: 0; background: none; border: 0; font: inherit; cursor: pointer; }
+.dl-link { display: inline-flex; align-items: center; min-height: 44px; color: #164aae; text-decoration: underline; text-underline-offset: 3px; }
 .dl-caption { margin: 0 0 14px; overflow-wrap: anywhere; }
 .dl-actions { margin: 4px 0; }
 .dl-notice, .dl-pending { color: var(--chrome-muted); }

@@ -6,12 +6,6 @@ import "./downloader.css";
 
 const platformNames = { douyin: "Douyin", tiktok: "TikTok" };
 
-function toolboxLink(postUrl) {
-  const page = new URL(window.location.href);
-  page.hash = "/downloader?" + new URLSearchParams({ post: postUrl });
-  return page.href;
-}
-
 function DownloadActions({ post, media }) {
   const [notice, setNotice] = useState("");
   const [manualCopy, setManualCopy] = useState("");
@@ -23,14 +17,14 @@ function DownloadActions({ post, media }) {
 
   useEffect(() => () => download.current?.abort(), []);
 
-  async function copy(url, message) {
+  async function copy() {
     setManualCopy("");
     try {
-      await copyMp4Url(url);
-      setNotice(message);
+      await copyMp4Url(media.url);
+      setNotice("MP4 link copied.");
     } catch {
       setNotice("Select and copy the link below.");
-      setManualCopy(url);
+      setManualCopy(media.url);
     }
   }
 
@@ -70,15 +64,11 @@ function DownloadActions({ post, media }) {
             {downloading ? "Preparing file…" : "Download MP4"}
           </button>
         )}
-        <button className="dl-button" type="button" onClick={() => copy(media.url, "MP4 link copied.")}>
+        <button className="dl-button" type="button" onClick={copy}>
           Copy MP4 link
         </button>
         <a className="dl-link" href={media.url} target="_blank" rel="noreferrer">Open MP4</a>
       </div>
-      <button className="dl-text-button" type="button"
-        onClick={() => copy(toolboxLink(post.url), "Toolbox link copied. Open it later to get a fresh MP4 link.")}>
-        Copy link for later
-      </button>
       <div role="status" className="dl-notice">{notice}</div>
       {manualCopy && (
         <input className="dl-manual" aria-label="Link to copy" readOnly value={manualCopy}
@@ -90,11 +80,43 @@ function DownloadActions({ post, media }) {
 
 function Downloader({ location }) {
   const [text, setText] = useState("");
+  const [pasteHint, setPasteHint] = useState("");
+  const [readingClipboard, setReadingClipboard] = useState(false);
+  const shareInput = useRef(null);
   const [results, setResults] = useState([]);
   const [error, setError] = useState("");
   const batch = useRef(null);
   const lastStart = useRef({ douyin: 0, tiktok: 0 });
   const search = location?.search || "";
+
+  async function pasteLink() {
+    const field = shareInput.current;
+    setPasteHint("");
+    setError("");
+    setReadingClipboard(true);
+    try {
+      const copied = await navigator.clipboard.readText();
+      if (!field.isConnected) return;
+      field.focus();
+      if (!copied.trim()) {
+        setPasteHint("Your clipboard has no text. Copy a link or share message and try again.");
+        return;
+      }
+      const { value, selectionStart, selectionEnd } = field;
+      const appending = selectionStart === value.length && /\S$/.test(value) && /^\S/.test(copied);
+      const insertion = (appending ? "\n" : "") + copied.replace(/\r\n?/g, "\n");
+      field.setRangeText(insertion, selectionStart, selectionEnd, "end");
+      setText(field.value);
+      const cursor = selectionStart + insertion.length;
+      field.setSelectionRange(cursor, cursor);
+    } catch {
+      if (!field.isConnected) return;
+      field.focus();
+      setPasteHint("Paste directly into the text box. On a phone, touch and hold, then choose Paste.");
+    } finally {
+      if (field.isConnected) setReadingClipboard(false);
+    }
+  }
 
   const findVideos = useCallback(async (links) => {
     batch.current?.abort();
@@ -153,9 +175,15 @@ function Downloader({ location }) {
         event.preventDefault();
         findVideos(extractShareLinks(text));
       }}>
-        <label htmlFor="dl-share">Share text or post links</label>
-        <textarea id="dl-share" rows="4" value={text} placeholder="Paste one or more shared posts…"
-          onChange={event => { setText(event.target.value); setError(""); }} />
+        <div className="dl-field-header">
+          <label htmlFor="dl-share">Share text or post links</label>
+          <button type="button" className="dl-button dl-paste" onClick={pasteLink} disabled={readingClipboard}>
+            Paste the link
+          </button>
+        </div>
+        <textarea ref={shareInput} id="dl-share" rows="4" value={text} placeholder="Paste one or more shared posts…"
+          onChange={event => { setText(event.target.value); setError(""); setPasteHint(""); }} />
+        <div className="dl-paste-hint" role="status">{pasteHint}</div>
         <button className="dl-button dl-primary" type="submit">Find MP4 links</button>
         {error && <p className="dl-error" role="alert">{error}</p>}
       </form>
