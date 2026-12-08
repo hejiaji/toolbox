@@ -1,30 +1,40 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { extractShareLinks } from "../shareLinks";
-import { resolveVideo } from "../providers";
-import { copyMp4Url, downloadMp4 } from "../mediaActions";
+import { CheckOutlined, FileImageOutlined, FileOutlined, VideoCameraOutlined } from "@ant-design/icons";
+import { resolvePost } from "../providers";
+import { copyMediaUrl, downloadMedia } from "../mediaActions";
 import "./downloader.css";
 
-const platformNames = { douyin: "Douyin", tiktok: "TikTok" };
+const platformNames = { douyin: "Douyin", tiktok: "TikTok", instagram: "Instagram" };
 
-function DownloadActions({ post, media }) {
+function postId(url) {
+  const post = new URL(url);
+  return post.searchParams.get("modal_id") || post.pathname.split("/").filter(Boolean).pop();
+}
+
+function DownloadActions({ file }) {
+  const { item, post, index } = file;
   const [notice, setNotice] = useState("");
-  const [manualCopy, setManualCopy] = useState("");
+  const [manualCopy, setManualCopy] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [fileUrl, setFileUrl] = useState("");
+  const [savedFile, setSavedFile] = useState(null);
   const download = useRef(null);
-  const name = platformNames[post.platform];
-  const filename = name + "-" + (post.url.split("?")[0].split("/").filter(Boolean).pop() || "video") + ".mp4";
+  const photo = item.type === "image";
+  const kind = photo ? "photo" : "MP4";
+  const suffix = photo ? "-photo-" + (item.index || index + 1) : "";
+  const extension = item.extension || (photo ? "jpg" : "mp4");
+  const filename = platformNames[post.platform] + "-" + postId(post.url) + suffix + "." + extension;
 
   useEffect(() => () => download.current?.abort(), []);
 
   async function copy() {
-    setManualCopy("");
+    setManualCopy(false);
     try {
-      await copyMp4Url(media.url);
-      setNotice("MP4 link copied.");
+      await copyMediaUrl(item.url);
+      setNotice(photo ? "Photo link copied." : "MP4 link copied.");
     } catch {
       setNotice("Select and copy the link below.");
-      setManualCopy(media.url);
+      setManualCopy(true);
     }
   }
 
@@ -32,22 +42,27 @@ function DownloadActions({ post, media }) {
     download.current?.abort();
     const controller = new AbortController();
     download.current = controller;
-    setFileUrl("");
+    setSavedFile(null);
     setNotice("");
     setDownloading(true);
     try {
-      const outcome = await downloadMp4(media.url, filename, {
+      const outcome = await downloadMedia(item, filename, {
         signal: controller.signal,
-        alternateUrls: media.alternatives,
-        onReady: setFileUrl,
+        onReady: (href, name) => setSavedFile({ href, name: name || filename }),
       });
       if (controller.signal.aborted) return;
-      setNotice(outcome === "started"
-        ? "Download requested. If it didn’t start, tap Save file."
-        : "Tap Open MP4. On iPhone, use Share → Save to Files. On Android, open the video menu and choose Download.");
+      if (outcome === "started") {
+        setNotice("Download requested. If it didn’t start, tap Save file.");
+      } else if (outcome === "not-image") {
+        setNotice("This item is a video. Choose a photo from the post.");
+      } else {
+        setNotice(photo
+          ? "Tap Open photo, then touch and hold the image to save it."
+          : "Tap Open MP4. On iPhone, use Share → Save to Files. On Android, open the video menu and choose Download.");
+      }
     } catch {
       if (!controller.signal.aborted) {
-        setNotice("Use Open MP4 to save in your browser. If the link has expired, find the links again.");
+        setNotice("Open the file to save it in your browser, or find the media again for a fresh link.");
       }
     } finally {
       if (!controller.signal.aborted) setDownloading(false);
@@ -57,24 +72,108 @@ function DownloadActions({ post, media }) {
   return (
     <>
       <div className="dl-actions">
-        {fileUrl ? (
-          <a className="dl-button dl-primary" href={fileUrl} download={filename}>Save file</a>
+        {savedFile ? (
+          <a className="dl-action" href={savedFile.href} download={savedFile.name}>Save file</a>
         ) : (
-          <button className="dl-button dl-primary" type="button" onClick={save} disabled={downloading}>
-            {downloading ? "Preparing file…" : "Download MP4"}
+          <button className="dl-action" type="button" onClick={save} disabled={downloading}>
+            {downloading ? "Preparing file…" : "Download " + kind}
           </button>
         )}
-        <button className="dl-button" type="button" onClick={copy}>
-          Copy MP4 link
-        </button>
-        <a className="dl-link" href={media.url} target="_blank" rel="noreferrer">Open MP4</a>
+        <button className="dl-action" type="button" onClick={copy}>Copy {kind} link</button>
+        <div className="dl-source-links">
+          <a href={item.url} target="_blank" rel="noreferrer">Open {kind}</a>
+          <a href={post.url} target="_blank" rel="noreferrer">Original post</a>
+        </div>
       </div>
       <div role="status" className="dl-notice">{notice}</div>
       {manualCopy && (
-        <input className="dl-manual" aria-label="Link to copy" readOnly value={manualCopy}
-          onFocus={(event) => event.target.select()} />
+        <input className="dl-manual" aria-label="Link to copy" readOnly value={item.url}
+          onFocus={event => event.target.select()} />
       )}
     </>
+  );
+}
+
+function FileList({ results, selectedId, onSelect, onMore }) {
+  const files = results.flatMap(result => {
+    const { post, media } = result;
+    if (!media) return [{ ...result, key: post.url }];
+    const items = media.items.map((item, index) => ({
+      post, item, index,
+      key: post.url + "#" + index,
+      title: item.label || media.title || postId(post.url),
+      source: item.label ? media.title || postId(post.url) : "",
+    }));
+    if (media.nextPage || media.notice || !items.length) {
+      items.push({ post, key: post.url + "#more", continuation: result });
+    }
+    return items;
+  });
+  const ready = files.filter(file => file.item);
+  const selected = ready.find(file => file.key === selectedId) || ready[0];
+
+  return (
+    <section className="dl-results" aria-labelledby="dl-files-heading">
+      <h2 id="dl-files-heading">Files</h2>
+      <ul className="dl-group dl-list">
+        {files.map(file => {
+          const platform = platformNames[file.post.platform];
+          if (file.continuation) {
+            const result = file.continuation;
+            const { nextPage, items, notice } = result.media;
+            const hint = notice || (!items.length ? (nextPage ? "No photos on this page." : "No photos found in this post.") : "");
+            return (
+              <li className="dl-continuation" key={file.key}>
+                <div className="dl-row-text">
+                  <a className="dl-carousel-source" href={file.post.url} target="_blank" rel="noreferrer">
+                    {platform} · {postId(file.post.url)}
+                  </a>
+                  {hint && <span className="dl-detail">{hint}</span>}
+                  {result.moreError && <span className="dl-error" role="alert">{result.moreError}</span>}
+                </div>
+                {nextPage && (
+                  <button type="button" className="dl-more" disabled={result.loadingMore} onClick={() => onMore(result)}>
+                    {result.loadingMore ? "Finding photos…" : "Load more photos"}
+                  </button>
+                )}
+              </li>
+            );
+          }
+          if (!file.item) {
+            return (
+              <li className="dl-status-row" key={file.key}>
+                <FileOutlined className="dl-icon" aria-hidden="true" />
+                <div className="dl-row-text">
+                  <span className="dl-row-title">{platform} · {postId(file.post.url)}</span>
+                  <span role="status" className={file.error ? "dl-error" : "dl-detail"}>{file.error || file.status}</span>
+                </div>
+                {file.error && <a className="dl-original" href={file.post.url} target="_blank" rel="noreferrer">Original post</a>}
+              </li>
+            );
+          }
+          const photo = file.item.type === "image";
+          const Icon = photo ? FileImageOutlined : VideoCameraOutlined;
+          const active = selected.key === file.key;
+          return (
+            <li key={file.key}>
+              <button className="dl-file-row" type="button" aria-pressed={active} onClick={() => onSelect(file.key)}>
+                <Icon className="dl-icon" aria-hidden="true" />
+                <span className="dl-row-text">
+                  <span className="dl-row-title">{file.title}</span>
+                  <span className="dl-detail">{platform} · {file.source || (photo ? "Photo" : "MP4 video")}</span>
+                </span>
+                {active && <CheckOutlined className="dl-check" aria-hidden="true" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {ready.map(file => (
+        <div key={file.key} hidden={file.key !== selected.key}>
+          <DownloadActions file={file} />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -84,9 +183,10 @@ function Downloader({ location }) {
   const [readingClipboard, setReadingClipboard] = useState(false);
   const shareInput = useRef(null);
   const [results, setResults] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [error, setError] = useState("");
   const batch = useRef(null);
-  const lastStart = useRef({ douyin: 0, tiktok: 0 });
+  const lastStart = useRef({ douyin: 0, tiktok: 0, instagram: 0 });
   const search = location?.search || "";
 
   async function pasteLink() {
@@ -118,11 +218,22 @@ function Downloader({ location }) {
     }
   }
 
-  const findVideos = useCallback(async (links) => {
+  const resolvePage = useCallback(async (post, signal, page) => {
+    // Reserve a slot before waiting so batch and carousel requests share a per-provider pace.
+    const now = Date.now();
+    const start = Math.max(now, lastStart.current[post.platform] + 1100);
+    lastStart.current[post.platform] = start;
+    if (start > now) await new Promise(resolve => setTimeout(resolve, start - now));
+    if (signal.aborted) throw new DOMException("Request cancelled.", "AbortError");
+    return resolvePost(post, signal, page);
+  }, []);
+
+  const findMedia = useCallback(async (links) => {
     batch.current?.abort();
+    setSelectedId(null);
     if (!links.length) {
       setResults([]);
-      setError("Paste a Douyin or TikTok post link, or the share text that contains it.");
+      setError("Paste a Douyin, TikTok, or Instagram post link, or the share text that contains it.");
       return;
     }
 
@@ -137,76 +248,72 @@ function Downloader({ location }) {
     }
 
     for (const post of links) {
-      // Both public APIs limit bursts. Keep their clocks across submissions on this page.
-      const delay = lastStart.current[post.platform] + 1100 - Date.now();
-      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       if (controller.signal.aborted) return;
-      lastStart.current[post.platform] = Date.now();
-      update(post, { status: "Finding MP4…" });
+      update(post, { status: "Finding media…" });
       try {
-        const media = await resolveVideo(post, controller.signal);
+        const media = await resolvePage(post, controller.signal);
         update(post, { status: "ready", media });
       } catch (err) {
-        update(post, { status: "error", error: err.message || "The video could not be resolved." });
+        update(post, { status: "error", error: err.message || "The post could not be resolved." });
       }
     }
-  }, []);
+  }, [resolvePage]);
+
+  async function loadMore(result) {
+    const { post, media } = result;
+    const signal = batch.current?.signal;
+    if (!signal || signal.aborted || result.loadingMore || !media.nextPage) return;
+
+    function update(patch) {
+      if (!signal.aborted) setResults(rows => rows.map(row => row.post.url === post.url ? { ...row, ...patch } : row));
+    }
+    update({ loadingMore: true, moreError: "" });
+    try {
+      const page = await resolvePage(post, signal, media.nextPage);
+      const seen = new Set(media.items.map(item => item.index || item.url));
+      const added = page.items.filter(item => !seen.has(item.index || item.url));
+      update({ loadingMore: false, media: { ...page, title: media.title || page.title, items: [...media.items, ...added] } });
+    } catch (err) {
+      update({ loadingMore: false, moreError: err.message || "Could not load more photos. Try again." });
+    }
+  }
 
   useEffect(() => {
     const shared = new URLSearchParams(search).get("post");
     if (shared) {
       setText(shared);
-      findVideos(extractShareLinks(shared));
+      findMedia(extractShareLinks(shared));
     } else {
       setText("");
       setResults([]);
       setError("");
     }
     return () => batch.current?.abort();
-  }, [search, findVideos]);
+  }, [search, findMedia]);
 
   return (
     <section className="dl-page" aria-labelledby="dl-title">
-      <header>
-        <h1 id="dl-title">Video downloader</h1>
-        <p>Paste Douyin or TikTok share text to get watermark-free MP4 links.</p>
+      <header className="dl-page-heading">
+        <h1 id="dl-title">Media downloader</h1>
+        <p>Download watermark-free Douyin and TikTok videos, or photos from public Instagram posts.</p>
       </header>
-      <form className="dl-form" onSubmit={event => {
+      <form onSubmit={event => {
         event.preventDefault();
-        findVideos(extractShareLinks(text));
+        findMedia(extractShareLinks(text));
       }}>
-        <div className="dl-field-header">
-          <label htmlFor="dl-share">Share text or post links</label>
-          <button type="button" className="dl-button dl-paste" onClick={pasteLink} disabled={readingClipboard}>
-            Paste the link
-          </button>
+        <div className="dl-group dl-composer">
+          <textarea ref={shareInput} id="dl-share" rows="3" aria-label="Share text or post links"
+            value={text} placeholder="Paste share text or post links…"
+            onChange={event => { setText(event.target.value); setError(""); setPasteHint(""); }} />
+          <div className="dl-toolbar">
+            <button type="button" onClick={pasteLink} disabled={readingClipboard}>Paste the link</button>
+            <button type="submit">Find media</button>
+          </div>
         </div>
-        <textarea ref={shareInput} id="dl-share" rows="4" value={text} placeholder="Paste one or more shared posts…"
-          onChange={event => { setText(event.target.value); setError(""); setPasteHint(""); }} />
-        <div className="dl-paste-hint" role="status">{pasteHint}</div>
-        <button className="dl-button dl-primary" type="submit">Find MP4 links</button>
+        <div className="dl-notice" role="status">{pasteHint}</div>
         {error && <p className="dl-error" role="alert">{error}</p>}
       </form>
-      {results.length > 0 && (
-        <section className="dl-results" aria-label="Video results">
-          {results.map(({ post, status, media, error: issue }) => (
-            <article className="dl-result" key={post.url}>
-              <header className="dl-result-header">
-                <h2>{platformNames[post.platform]}</h2>
-                <a className="dl-link" href={post.url} target="_blank" rel="noreferrer">Original post</a>
-              </header>
-              {media ? (
-                <>
-                  {media.title && <p className="dl-caption">{media.title}</p>}
-                  <DownloadActions post={post} media={media} />
-                </>
-              ) : (
-                <p role="status" className={issue ? "dl-error" : "dl-pending"}>{issue || status}</p>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
+      {results.length > 0 && <FileList results={results} selectedId={selectedId} onSelect={setSelectedId} onMore={loadMore} />}
     </section>
   );
 }

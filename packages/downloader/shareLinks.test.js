@@ -47,3 +47,19 @@ it("includes photo post links and ignores non-post routes and lookalike hosts", 
     { platform: "tiktok", url: "https://www.tiktok.com/@cat/photo/123" },
   ]);
 });
+
+it("preserves the selected Instagram slide and removes duplicate tracked photo links", () => {
+  const text = [
+    "Instagram: https://www.instagram.com/creator/p/C9P6O6lpQsi/?igsh=abc",
+    "instagr.am/p/C9P6O6lpQsi/, instagram.com/p/C9P6O6lpQsi/?img_index=2&igsh=xyz",
+    "https://instagram.com/share/p/opaque/ https://instagram.com/share/opaque/",
+    "https://www.instagram.com/reel/not-a-photo/ https://www.instagram.com/creator/",
+    "https://fake.instagram.com/p/fake/ https://www.instagram.com.evil.example/p/fake/",
+  ].join("\n");
+  expect(extractShareLinks(text)).toEqual([
+    { platform: "instagram", url: "https://www.instagram.com/p/C9P6O6lpQsi/" },
+    { platform: "instagram", url: "https://www.instagram.com/p/C9P6O6lpQsi/?img_index=2" },
+    { platform: "instagram", url: "https://www.instagram.com/share/p/opaque/" },
+    { platform: "instagram", url: "https://www.instagram.com/share/opaque/" },
+  ]);
+});

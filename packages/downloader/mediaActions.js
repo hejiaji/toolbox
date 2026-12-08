@@ -1,8 +1,15 @@
-// Larger files can be saved by opening the CDN link in the browser's player.
+// Larger files can be saved by opening the media directly in the browser.
 const MAX_BUFFERED_BYTES = 64 * 1024 * 1024;
 const DOWNLOAD_IDLE_MS = 30000;
+const EXTENSIONS = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "video/mp4": "mp4",
+};
 
-export async function copyMp4Url(url) {
+export async function copyMediaUrl(url) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(url);
@@ -23,7 +30,7 @@ export async function copyMp4Url(url) {
     field.select();
     field.setSelectionRange(0, url.length);
     if (!document.execCommand?.("copy")) {
-      throw new Error("Select and copy the MP4 link.");
+      throw new Error("Select and copy the media link.");
     }
   } finally {
     field.remove();
@@ -31,16 +38,42 @@ export async function copyMp4Url(url) {
   }
 }
 
-async function fetchMp4(url, signal, resetIdleTimer) {
+function mediaType(bytes) {
+  if (bytes.length < 12) return null;
+  const header = String.fromCharCode(...bytes);
+  if (header.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (header.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (header.startsWith("RIFF") && header.startsWith("WEBPVP", 8)) return "image/webp";
+  if (header.slice(4, 8) !== "ftyp") return null;
+  const brand = header.slice(8, 12);
+  if (brand === "avif" || brand === "avis") return "image/avif";
+  if (brand === "mif1" || brand === "msf1") {
+    // AVIF sometimes uses the generic HEIF brand with AVIF as a compatible brand.
+    for (let offset = 16; offset + 4 <= bytes.length; offset += 4) {
+      if (["avif", "avis"].includes(header.slice(offset, offset + 4))) return "image/avif";
+    }
+    return null;
+  }
+  if (/^hei[cxms]$/.test(brand)) return null;
+  return "video/mp4";
+}
+
+async function fetchMedia(url, kind, signal, resetIdleTimer) {
   const response = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer" });
   resetIdleTimer();
   const size = Number(response.headers.get("content-length"));
-  const type = response.headers.get("content-type")?.split(";")[0].trim();
-  if (
-    response.status !== 200 ||
-    size > MAX_BUFFERED_BYTES ||
-    (type && !["video/mp4", "application/mp4", "application/octet-stream"].includes(type))
-  ) {
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (response.status !== 200) {
+    await response.body?.cancel();
+    return null;
+  }
+  const isVideo = type?.startsWith("video/") || type === "application/mp4";
+  if (kind === "image" && isVideo) {
+    await response.body?.cancel();
+    return "not-image";
+  }
+  const mediaMime = kind === "image" ? type?.startsWith("image/") : isVideo;
+  if (size > MAX_BUFFERED_BYTES || (type && !mediaMime && type !== "application/octet-stream")) {
     await response.body?.cancel();
     return null;
   }
@@ -66,12 +99,16 @@ async function fetchMp4(url, signal, resetIdleTimer) {
     reader.releaseLock();
   }
 
-  const blob = new Blob(chunks, { type: "video/mp4" });
-  if (received < 12 || (await blob.slice(4, 8).text()) !== "ftyp") return null;
-  return blob;
+  const blob = new Blob(chunks);
+  const bytes = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+  const detected = mediaType(bytes);
+  if (!detected) return null;
+  if (kind === "image" && detected === "video/mp4") return "not-image";
+  if (kind === "video" && detected !== "video/mp4") return null;
+  return blob.slice(0, blob.size, detected);
 }
 
-async function prepareMp4(candidates, signal) {
+async function prepareMedia(item, signal) {
   const transfer = new AbortController();
   const abort = () => transfer.abort();
   let timer;
@@ -82,27 +119,30 @@ async function prepareMp4(candidates, signal) {
   if (signal?.aborted) throw new DOMException("Download cancelled.", "AbortError");
   signal?.addEventListener("abort", abort, { once: true });
   try {
-    for (const url of new Set(candidates)) {
+    let fallback = null;
+    for (const url of new Set([item.url, ...(item.alternatives || [])])) {
       resetIdleTimer();
       try {
-        const blob = await fetchMp4(url, transfer.signal, resetIdleTimer);
-        if (blob) return blob;
+        const result = await fetchMedia(url, item.type, transfer.signal, resetIdleTimer);
+        if (result === "not-image") fallback = result;
+        else if (result) return result;
       } catch (error) {
         if (signal?.aborted) throw error;
-        if (transfer.signal.aborted) return null;
+        if (transfer.signal.aborted) return fallback;
         // A CDN may allow navigation while blocking a cross-origin fetch.
       }
     }
-    return null;
+    return fallback;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
   }
 }
 
-export async function downloadMp4(url, filename, { alternateUrls = [], signal, onReady } = {}) {
-  const blob = await prepareMp4([url, ...alternateUrls], signal);
+export async function downloadMedia(item, filename, { signal, onReady } = {}) {
+  const blob = await prepareMedia(item, signal);
   if (signal?.aborted) throw new DOMException("Download cancelled.", "AbortError");
+  if (blob === "not-image") return blob;
   if (!blob) return "open";
 
   const localUrl = URL.createObjectURL(blob);
@@ -112,11 +152,14 @@ export async function downloadMp4(url, filename, { alternateUrls = [], signal, o
   } else {
     window.setTimeout(release, 60000);
   }
-  onReady?.(localUrl);
+  const stem = (filename || (item.type === "image" ? "photo" : "video"))
+    .replace(/\.(mp4|jpe?g|png|webp|avif)$/i, "");
+  const actualFilename = stem + "." + EXTENSIONS[blob.type];
+  onReady?.(localUrl, actualFilename);
 
   const link = document.createElement("a");
   link.href = localUrl;
-  link.download = filename || "video.mp4";
+  link.download = actualFilename;
   document.body.appendChild(link);
   try {
     link.click();

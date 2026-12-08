@@ -39,8 +39,8 @@ const TOOL_ITEMS = [
     {
         path: "/downloader",
         title: "Downloader",
-        description: "Copy or download watermark-free MP4s from Douyin and TikTok share text.",
-        tag: "Video tool",
+        description: "Save Instagram photos and watermark-free Douyin and TikTok videos.",
+        tag: "Media tool",
         accent: "#8a5cc7",
         emoji: "⬇️",
     },

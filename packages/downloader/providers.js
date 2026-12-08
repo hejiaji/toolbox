@@ -1,3 +1,5 @@
+import { resolveInstagramPhotos } from "./instagram";
+
 const PROVIDERS = {
   douyin: { name: "BugPK", endpoint: "https://api.bugpk.com/api/douyin", successCode: 200 },
   tiktok: { name: "TikWM", endpoint: "https://www.tikwm.com/api/", successCode: 0 },
@@ -75,4 +77,10 @@ export async function resolveVideo({ platform, url }, signal) {
   const [primary, ...alternatives] = new Set(links);
   if (!primary) throw new Error(`${provider.name} did not return a watermark-free MP4 for this post.`);
   return { url: primary, alternatives, title: typeof data.title === "string" ? data.title : "" };
+}
+
+export async function resolvePost(post, signal, page) {
+  if (post.platform === "instagram") return resolveInstagramPhotos(post, signal, page);
+  const { url, alternatives, title } = await resolveVideo(post, signal);
+  return { title, items: [{ type: "video", extension: "mp4", url, alternatives }] };
 }

@@ -29,7 +29,7 @@ it("appends multiline clipboard text as a separate post without submitting", asy
   fireEvent.click(screen.getByRole("button", { name: "Paste the link" }));
   expect(readText).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(field.value).toBe("first link\n" + copied));
-  expect(screen.queryByRole("region", { name: "Video results" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Files" })).toBeNull();
 });
 
 it("replaces the selected text and preserves the rest of the message", async () => {

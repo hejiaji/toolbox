@@ -27,6 +27,17 @@ function identifyPost(url) {
       || path.match(/^\/v\/(\d+)\.html$/);
     if (post) return { platform: "tiktok", key: post[1] };
   }
+
+  if (/^(?:www\.)?(?:instagram\.com|instagr\.am)$/.test(host)) {
+    const post = path.match(/^\/(?:[\w.]+\/)?p\/([\w-]+)$/);
+    const share = path.match(/^\/share\/(?:p\/)?[\w-]+$/);
+    if (!post && !share) return null;
+    // Instagram's opaque /share/p/ code is distinct from a public post shortcode.
+    const canonical = new URL((share ? path : "/p/" + post[1]) + "/", "https://www.instagram.com");
+    const index = url.searchParams.get("img_index");
+    if (index) canonical.searchParams.set("img_index", index);
+    return { platform: "instagram", key: canonical.href, canonicalUrl: canonical.href };
+  }
   return null;
 }
 
@@ -51,7 +62,7 @@ export function extractShareLinks(text) {
     seen.add(key);
     url.protocol = "https:";
     url.hash = "";
-    results.push({ platform: post.platform, url: url.href });
+    results.push({ platform: post.platform, url: post.canonicalUrl || url.href });
   }
   return results;
 }
