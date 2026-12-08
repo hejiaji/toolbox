@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { extractShareLinks } from "../shareLinks";
+import { pasteEventText, readClipboardText } from "../clipboardText";
 import { CheckOutlined, FileImageOutlined, FileOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import { resolvePost } from "../providers";
 import { copyMediaUrl, downloadMedia } from "../mediaActions";
@@ -180,8 +181,8 @@ function FileList({ results, selectedId, onSelect, onMore }) {
 function Downloader({ location }) {
   const [text, setText] = useState("");
   const [pasteHint, setPasteHint] = useState("");
-  const [readingClipboard, setReadingClipboard] = useState(false);
   const shareInput = useRef(null);
+  const pasteAttempt = useRef(null);
   const [results, setResults] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [error, setError] = useState("");
@@ -189,33 +190,51 @@ function Downloader({ location }) {
   const lastStart = useRef({ douyin: 0, tiktok: 0, instagram: 0 });
   const search = location?.search || "";
 
+  function insertPaste(field, copied, event) {
+    const { value, selectionStart, selectionEnd } = field;
+    const appending = selectionStart === value.length && /\S$/.test(value) && /^\S/.test(copied);
+    // Let the browser handle ordinary native paste so it stays in the undo history.
+    if (event && !appending && copied === event.clipboardData.getData("text/plain")) return;
+    if (event) event.preventDefault();
+    const insertion = (appending ? "\n" : "") + copied.replace(/\r\n?/g, "\n");
+    // Use the textarea value setter so React also observes a later native edit back to empty.
+    field.value = value.slice(0, selectionStart) + insertion + value.slice(selectionEnd);
+    setText(field.value);
+    const cursor = selectionStart + insertion.length;
+    field.setSelectionRange(cursor, cursor);
+  }
+
   async function pasteLink() {
     const field = shareInput.current;
+    const attempt = Symbol();
+    pasteAttempt.current = attempt;
+    // Give Safari an editable target while this tap still has user activation.
+    field.focus();
+    setError("");
+    setPasteHint("If your browser asks, tap Paste or Allow Paste.");
+    try {
+      const copied = await readClipboardText();
+      if (attempt !== pasteAttempt.current) return;
+      if (copied.trim()) {
+        insertPaste(field, copied);
+        setPasteHint("Pasted.");
+      } else {
+        setPasteHint("Your clipboard has no text or link. Copy a post link and try again.");
+      }
+    } catch {
+      if (attempt === pasteAttempt.current) {
+        setPasteHint("Paste directly into the text box. On iPhone, touch and hold inside it, then tap Paste.");
+      }
+    }
+  }
+
+  function pasteFromMenu(event) {
+    // Safari can deliver a native paste while the button's clipboard read is pending.
+    pasteAttempt.current = null;
     setPasteHint("");
     setError("");
-    setReadingClipboard(true);
-    try {
-      const copied = await navigator.clipboard.readText();
-      if (!field.isConnected) return;
-      field.focus();
-      if (!copied.trim()) {
-        setPasteHint("Your clipboard has no text. Copy a link or share message and try again.");
-        return;
-      }
-      const { value, selectionStart, selectionEnd } = field;
-      const appending = selectionStart === value.length && /\S$/.test(value) && /^\S/.test(copied);
-      const insertion = (appending ? "\n" : "") + copied.replace(/\r\n?/g, "\n");
-      field.setRangeText(insertion, selectionStart, selectionEnd, "end");
-      setText(field.value);
-      const cursor = selectionStart + insertion.length;
-      field.setSelectionRange(cursor, cursor);
-    } catch {
-      if (!field.isConnected) return;
-      field.focus();
-      setPasteHint("Paste directly into the text box. On a phone, touch and hold, then choose Paste.");
-    } finally {
-      if (field.isConnected) setReadingClipboard(false);
-    }
+    const copied = pasteEventText(event.clipboardData);
+    if (copied) insertPaste(event.currentTarget, copied, event);
   }
 
   const resolvePage = useCallback(async (post, signal, page) => {
@@ -288,7 +307,10 @@ function Downloader({ location }) {
       setResults([]);
       setError("");
     }
-    return () => batch.current?.abort();
+    return () => {
+      pasteAttempt.current = null;
+      batch.current?.abort();
+    };
   }, [search, findMedia]);
 
   return (
@@ -302,15 +324,16 @@ function Downloader({ location }) {
         findMedia(extractShareLinks(text));
       }}>
         <div className="dl-group dl-composer">
-          <textarea ref={shareInput} id="dl-share" rows="3" aria-label="Share text or post links"
+          <textarea ref={shareInput} id="dl-share" rows="3" aria-label="Share text or post links" aria-describedby="dl-paste-hint"
             value={text} placeholder="Paste share text or post links…"
-            onChange={event => { setText(event.target.value); setError(""); setPasteHint(""); }} />
+            onPaste={pasteFromMenu}
+            onChange={event => { pasteAttempt.current = null; setText(event.target.value); setError(""); setPasteHint(""); }} />
           <div className="dl-toolbar">
-            <button type="button" onClick={pasteLink} disabled={readingClipboard}>Paste the link</button>
+            <button type="button" onClick={pasteLink}>Paste the link</button>
             <button type="submit">Find media</button>
           </div>
         </div>
-        <div className="dl-notice" role="status">{pasteHint}</div>
+        <div id="dl-paste-hint" className="dl-notice" role="status">{pasteHint}</div>
         {error && <p className="dl-error" role="alert">{error}</p>}
       </form>
       {results.length > 0 && <FileList results={results} selectedId={selectedId} onSelect={setSelectedId} onMore={loadMore} />}
