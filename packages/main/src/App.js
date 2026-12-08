@@ -39,8 +39,8 @@ const TOOL_ITEMS = [
     {
         path: "/downloader",
         title: "Downloader",
-        description: "Queue batch pulls and keep assets moving in the background.",
-        tag: "Batch tool",
+        description: "Copy or download watermark-free MP4s from Douyin and TikTok share text.",
+        tag: "Video tool",
         accent: "#8a5cc7",
         emoji: "⬇️",
     },

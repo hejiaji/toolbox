@@ -1,0 +1,57 @@
+.dl-page {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: clamp(28px, 6vw, 64px) 20px;
+  color: var(--chrome-ink);
+}
+.dl-page h1 { margin: 0 0 6px; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; }
+.dl-page > header p { margin: 0 0 24px; font-size: 16px; color: var(--chrome-muted); }
+.dl-form, .dl-result {
+  padding: clamp(16px, 4vw, 26px);
+  background: white;
+  border: 1px solid var(--chrome-border);
+  border-radius: 14px;
+}
+.dl-form label { display: block; margin-bottom: 8px; font-weight: 600; }
+.dl-form textarea, .dl-manual {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  border: 1px solid #9aa6b5;
+  border-radius: 7px;
+}
+.dl-form textarea { resize: vertical; min-height: 90px; margin-bottom: 16px; }
+.dl-page :focus-visible { outline: 3px solid var(--chrome-blue); outline-offset: 2px; }
+.dl-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid #aab5c3;
+  border-radius: 8px;
+  color: var(--chrome-ink);
+  background: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dl-primary, .dl-primary:hover { color: white; background: #194ec9; border-color: #194ec9; }
+.dl-button:disabled { opacity: 0.65; cursor: progress; }
+.dl-results { display: grid; gap: 12px; margin-top: 18px; }
+.dl-result { min-width: 0; }
+.dl-result-header, .dl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dl-result-header { justify-content: space-between; }
+.dl-result h2 { margin: 0; font-size: 19px; }
+.dl-link, .dl-text-button { color: #164aae; text-decoration: underline; text-underline-offset: 3px; }
+.dl-link { display: inline-flex; align-items: center; min-height: 44px; }
+.dl-text-button { min-height: 44px; padding: 0; background: none; border: 0; font: inherit; cursor: pointer; }
+.dl-caption { margin: 0 0 14px; overflow-wrap: anywhere; }
+.dl-actions { margin: 4px 0; }
+.dl-notice, .dl-pending { color: var(--chrome-muted); }
+.dl-pending { margin: 4px 0 0; }
+.dl-manual { margin-top: 8px; }
+.dl-error { margin: 10px 0 0; color: #9c3218; overflow-wrap: anywhere; }

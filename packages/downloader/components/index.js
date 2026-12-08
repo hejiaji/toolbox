@@ -1,211 +1,186 @@
-import React, { useState } from "react";
-import styled from "styled-components";
-import { Input, Card, Button, Typography, Alert, Switch } from "antd";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { extractShareLinks } from "../shareLinks";
+import { resolveVideo } from "../providers";
+import { copyMp4Url, downloadMp4 } from "../mediaActions";
+import "./downloader.css";
 
-const { Title, Paragraph, Text } = Typography;
+const platformNames = { douyin: "Douyin", tiktok: "TikTok" };
 
-const Container = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
-`;
+function toolboxLink(postUrl) {
+  const page = new URL(window.location.href);
+  page.hash = "/downloader?" + new URLSearchParams({ post: postUrl });
+  return page.href;
+}
 
-const StyledCard = styled(Card)`
-  width: 100%;
-  max-width: 760px;
-`;
+function DownloadActions({ post, media }) {
+  const [notice, setNotice] = useState("");
+  const [manualCopy, setManualCopy] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [fileUrl, setFileUrl] = useState("");
+  const download = useRef(null);
+  const name = platformNames[post.platform];
+  const filename = name + "-" + (post.url.split("?")[0].split("/").filter(Boolean).pop() || "video") + ".mp4";
 
-const InputRow = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  useEffect(() => () => download.current?.abort(), []);
 
-  @media (min-width: 768px) {
-    flex-direction: row;
-  }
-`;
-
-const StyledInput = styled(Input)`
-  flex: 1;
-`;
-
-const ResultPanel = styled.div`
-  margin-top: 1.25rem;
-  padding: 0.75rem 1rem;
-  background: #f7f8fa;
-  border-radius: 8px;
-  border: 1px solid #e6e8ee;
-`;
-
-const DebugRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  color: #6b7280;
-`;
-
-const DebugPanel = styled.pre`
-  margin-top: 0.75rem;
-  padding: 0.75rem 1rem;
-  background: #0f172a;
-  color: #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  white-space: pre-wrap;
-`;
-
-const ResultLabel = styled(Text)`
-  display: block;
-  margin-bottom: 0.35rem;
-  color: #6b7280;
-`;
-
-const DownloadButton = styled(Button)`
-  min-width: 150px;
-`;
-
-const SHARE_URL_REGEX = /https?:\/\/[\w.-]+(?:\/[^\s]*)?/gi;
-const DOUYIN_SHORT_REGEX = /(v\.douyin\.com\/[\w-]+\/?)/i;
-const TIKTOK_SHORT_REGEX = /((?:vm|vt)\.tiktok\.com\/[\w-]+\/?)/i;
-const sanitizeUrl = (url) => {
-  return url
-    .trim()
-    .replace(/&amp;/g, "&")
-    .replace(/[),.!?，。？！】》>]+$/g, "");
-};
-
-const extractFirstUrl = (inputValue) => {
-  const matches = inputValue.match(SHARE_URL_REGEX);
-  if (matches && matches.length > 0) {
-    return sanitizeUrl(matches[0]);
-  }
-
-  const douyinMatch = inputValue.match(DOUYIN_SHORT_REGEX);
-  if (douyinMatch) {
-    return `https://${sanitizeUrl(douyinMatch[1])}`;
-  }
-
-  const tiktokMatch = inputValue.match(TIKTOK_SHORT_REGEX);
-  if (tiktokMatch) {
-    return `https://${sanitizeUrl(tiktokMatch[1])}`;
-  }
-
-  return "";
-};
-
-const API_BASE_URL =
-  process.env.IS_LOCAL !== "true"
-    ? "https://toolbox-downloader.onrender.com"
-    : "http://localhost:4000";
-
-const resolveRawVideoUrl = async (inputValue, debugEnabled) => {
-  const sharedUrl = extractFirstUrl(inputValue);
-  if (!sharedUrl) {
-    throw new Error("Paste a TikTok or Douyin share link.");
-  }
-
-  const normalizedUrl = /^https?:\/\//i.test(sharedUrl)
-    ? sharedUrl
-    : `https://${sharedUrl}`;
-
-  const endpoint = debugEnabled ? "/api/resolve?debug=1" : "/api/resolve";
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: normalizedUrl }),
-  });
-
-  const payload = await response.json();
-
-  if (!response.ok) {
-    throw new Error(payload?.error || "Unable to resolve raw video URL.");
-  }
-
-  if (!payload?.url) {
-    throw new Error(payload?.error || "Unable to resolve raw video URL.");
-  }
-
-  return payload;
-};
-
-const Downloader = () => {
-  const [inputValue, setInputValue] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [outputUrl, setOutputUrl] = useState("");
-  const [debugEnabled, setDebugEnabled] = useState(false);
-  const [debugTrace, setDebugTrace] = useState("");
-
-  const handleSubmit = async () => {
-    setIsLoading(true);
-    setError("");
-    setOutputUrl("");
-    setDebugTrace("");
-
+  async function copy(url, message) {
+    setManualCopy("");
     try {
-      const payload = await resolveRawVideoUrl(inputValue, debugEnabled);
-      setOutputUrl(payload.url);
-      if (debugEnabled) {
-        setDebugTrace(JSON.stringify(payload.trace || [], null, 2));
-      }
-    } catch (err) {
-      setError(err?.message || "Unable to resolve raw video link.");
-    } finally {
-      setIsLoading(false);
+      await copyMp4Url(url);
+      setNotice(message);
+    } catch {
+      setNotice("Select and copy the link below.");
+      setManualCopy(url);
     }
-  };
+  }
+
+  async function save() {
+    download.current?.abort();
+    const controller = new AbortController();
+    download.current = controller;
+    setFileUrl("");
+    setNotice("");
+    setDownloading(true);
+    try {
+      const outcome = await downloadMp4(media.url, filename, {
+        signal: controller.signal,
+        alternateUrls: media.alternatives,
+        onReady: setFileUrl,
+      });
+      if (controller.signal.aborted) return;
+      setNotice(outcome === "started"
+        ? "Download requested. If it didn’t start, tap Save file."
+        : "Tap Open MP4. On iPhone, use Share → Save to Files. On Android, open the video menu and choose Download.");
+    } catch {
+      if (!controller.signal.aborted) {
+        setNotice("Use Open MP4 to save in your browser. If the link has expired, find the links again.");
+      }
+    } finally {
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
 
   return (
-    <Container>
-      <StyledCard>
-        <Typography>
-          <Title level={3}>TikTok & Douyin Raw Link</Title>
-          <Paragraph>
-            Paste the video link, then click download to reveal the raw video URL.
-          </Paragraph>
-        </Typography>
-        <InputRow>
-          <StyledInput
-            placeholder="Paste TikTok or Douyin share link"
-            value={inputValue}
-            onChange={(event) => {
-              setInputValue(event.target.value);
-              setError("");
-              setOutputUrl("");
-              setDebugTrace("");
-            }}
-            onPressEnter={handleSubmit}
-          />
-          <DownloadButton type="primary" loading={isLoading} onClick={handleSubmit}>
-            Download
-          </DownloadButton>
-        </InputRow>
-        <DebugRow>
-          <Switch checked={debugEnabled} onChange={(value) => setDebugEnabled(value)} />
-          <Text>Include debug trace</Text>
-        </DebugRow>
-        {error ? (
-          <Alert
-            style={{ marginTop: "1rem" }}
-            type="warning"
-            showIcon
-            message={error}
-          />
-        ) : null}
-        {outputUrl ? (
-          <ResultPanel>
-            <ResultLabel>Raw video link</ResultLabel>
-            <Text copyable>{outputUrl}</Text>
-          </ResultPanel>
-        ) : null}
-        {debugTrace ? <DebugPanel>{debugTrace}</DebugPanel> : null}
-      </StyledCard>
-    </Container>
+    <>
+      <div className="dl-actions">
+        {fileUrl ? (
+          <a className="dl-button dl-primary" href={fileUrl} download={filename}>Save file</a>
+        ) : (
+          <button className="dl-button dl-primary" type="button" onClick={save} disabled={downloading}>
+            {downloading ? "Preparing file…" : "Download MP4"}
+          </button>
+        )}
+        <button className="dl-button" type="button" onClick={() => copy(media.url, "MP4 link copied.")}>
+          Copy MP4 link
+        </button>
+        <a className="dl-link" href={media.url} target="_blank" rel="noreferrer">Open MP4</a>
+      </div>
+      <button className="dl-text-button" type="button"
+        onClick={() => copy(toolboxLink(post.url), "Toolbox link copied. Open it later to get a fresh MP4 link.")}>
+        Copy link for later
+      </button>
+      <div role="status" className="dl-notice">{notice}</div>
+      {manualCopy && (
+        <input className="dl-manual" aria-label="Link to copy" readOnly value={manualCopy}
+          onFocus={(event) => event.target.select()} />
+      )}
+    </>
   );
-};
+}
+
+function Downloader({ location }) {
+  const [text, setText] = useState("");
+  const [results, setResults] = useState([]);
+  const [error, setError] = useState("");
+  const batch = useRef(null);
+  const lastStart = useRef({ douyin: 0, tiktok: 0 });
+  const search = location?.search || "";
+
+  const findVideos = useCallback(async (links) => {
+    batch.current?.abort();
+    if (!links.length) {
+      setResults([]);
+      setError("Paste a Douyin or TikTok post link, or the share text that contains it.");
+      return;
+    }
+
+    const controller = new AbortController();
+    batch.current = controller;
+    setError("");
+    setResults(links.map(post => ({ post, status: "Queued" })));
+    function update(post, patch) {
+      if (!controller.signal.aborted) {
+        setResults(rows => rows.map(row => row.post.url === post.url ? { ...row, ...patch } : row));
+      }
+    }
+
+    for (const post of links) {
+      // Both public APIs limit bursts. Keep their clocks across submissions on this page.
+      const delay = lastStart.current[post.platform] + 1100 - Date.now();
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      if (controller.signal.aborted) return;
+      lastStart.current[post.platform] = Date.now();
+      update(post, { status: "Finding MP4…" });
+      try {
+        const media = await resolveVideo(post, controller.signal);
+        update(post, { status: "ready", media });
+      } catch (err) {
+        update(post, { status: "error", error: err.message || "The video could not be resolved." });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const shared = new URLSearchParams(search).get("post");
+    if (shared) {
+      setText(shared);
+      findVideos(extractShareLinks(shared));
+    } else {
+      setText("");
+      setResults([]);
+      setError("");
+    }
+    return () => batch.current?.abort();
+  }, [search, findVideos]);
+
+  return (
+    <section className="dl-page" aria-labelledby="dl-title">
+      <header>
+        <h1 id="dl-title">Video downloader</h1>
+        <p>Paste Douyin or TikTok share text to get watermark-free MP4 links.</p>
+      </header>
+      <form className="dl-form" onSubmit={event => {
+        event.preventDefault();
+        findVideos(extractShareLinks(text));
+      }}>
+        <label htmlFor="dl-share">Share text or post links</label>
+        <textarea id="dl-share" rows="4" value={text} placeholder="Paste one or more shared posts…"
+          onChange={event => { setText(event.target.value); setError(""); }} />
+        <button className="dl-button dl-primary" type="submit">Find MP4 links</button>
+        {error && <p className="dl-error" role="alert">{error}</p>}
+      </form>
+      {results.length > 0 && (
+        <section className="dl-results" aria-label="Video results">
+          {results.map(({ post, status, media, error: issue }) => (
+            <article className="dl-result" key={post.url}>
+              <header className="dl-result-header">
+                <h2>{platformNames[post.platform]}</h2>
+                <a className="dl-link" href={post.url} target="_blank" rel="noreferrer">Original post</a>
+              </header>
+              {media ? (
+                <>
+                  {media.title && <p className="dl-caption">{media.title}</p>}
+                  <DownloadActions post={post} media={media} />
+                </>
+              ) : (
+                <p role="status" className={issue ? "dl-error" : "dl-pending"}>{issue || status}</p>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </section>
+  );
+}
 
 export { Downloader };
