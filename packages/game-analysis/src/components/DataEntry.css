@@ -1,0 +1,24 @@
+.nf-entry-page .nf-entry-hero { align-items: center; }
+.nf-entry-page .nf-hero-stats { margin-top: 22px; }
+.nf-entry-page .nf-entry-settings { color-scheme: dark; }
+
+.nf-entry-page .nf-entry-roster,
+.nf-entry-page .nf-entry-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 22px;
+}
+
+.nf-entry-page .nf-body { overflow-wrap: anywhere; }
+.nf-entry-page .nf-entry-data { grid-column: 1 / -1; }
+
+@media (min-width: 701px) {
+  .nf-entry-page .nf-entry-hero { padding-block: 12px; }
+  .nf-entry-page .nf-entry-settings { grid-area: 1 / 2; }
+  .nf-entry-page .nf-entry-roster { grid-area: 1 / 1; }
+}
+
+@media (max-width: 700px) {
+  .nf-entry-page .nf-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

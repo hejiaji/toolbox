@@ -7,7 +7,7 @@ import { isGoogleSheetsEnabled } from '../data/sheetsConfig';
 import { getOverallWinRate, getPlayerStats, getRoleStats, getGameHistory, getAvailableYears, filterGamesByYear, getPlayerDetailedStats } from '../data/analytics';
 import NightfallPlayerDetail from './NightfallPlayerDetail';
 import { MotionSwap } from './NightfallMotion';
-import './Analytics.css';
+import { NightfallFrame, NightfallSky } from './NightfallFrame';
 
 const TABS = [
   { id: 'overview', label: '总览', icon: AppstoreOutlined },
@@ -159,10 +159,17 @@ export const Analytics = () => {
   </div>;
 
   const syncText = { idle: '本地记录', local: '本地记录', syncing: '同步中…', synced: '已同步', error: '同步失败 · 显示本地记录' }[syncStatus];
-  return <div className="nightfall-analytics">
-    <div className="nf-shell">
-      <header className="nf-header"><Link to="/" className="nf-brand" aria-label="NIGHTFALL，返回工具箱"><span className="nf-logo" aria-hidden="true">☾</span><span>NIGHTFALL<small>狼人杀 · 对局档案</small></span></Link><div className="nf-header-actions"><Link to="/game-analysis/entry" className="nf-entry-link">记录对局</Link><span className={`nf-status is-${syncStatus}`} role="status">{syncText}</span><button type="button" className="nf-refresh" onClick={sync} disabled={syncStatus === 'syncing'} aria-label="刷新数据"><ReloadOutlined /></button></div></header>
-      <div className="nf-hero"><div className="nf-hero-copy"><div className="nf-eyebrow">EVERY NIGHT TELLS A STORY</div><h1 className="nf-title">天黑之后，<br />数据说话。</h1><p className="nf-subtitle">每一次推理，每一场逆转，都有迹可循。</p><div className="nf-hero-stats"><div className="nf-hero-stat"><strong>{games.length}</strong><span>场对局</span></div><div className="nf-hero-stat"><strong>{playerStats.length}</strong><span>位玩家</span></div></div></div><div className="nf-sky" aria-hidden="true"><div className="nf-orbit" /><div className="nf-moon" /><div className="nf-sky-label">THE NIGHT ARCHIVE</div></div></div>
+  const headerActions = (
+    <>
+      <Link to="/game-analysis/entry" className="nf-entry-link">记录对局</Link>
+      <span className={`nf-status is-${syncStatus}`} role="status">{syncText}</span>
+      <button type="button" className="nf-refresh" onClick={sync} disabled={syncStatus === 'syncing'} aria-label="刷新数据">
+        <ReloadOutlined />
+      </button>
+    </>
+  );
+  return <NightfallFrame actions={headerActions}>
+      <div className="nf-hero"><div className="nf-hero-copy"><div className="nf-eyebrow">EVERY NIGHT TELLS A STORY</div><h1 className="nf-title">天黑之后，<br />数据说话。</h1><p className="nf-subtitle">每一次推理，每一场逆转，都有迹可循。</p><div className="nf-hero-stats"><div className="nf-hero-stat"><strong>{games.length}</strong><span>场对局</span></div><div className="nf-hero-stat"><strong>{playerStats.length}</strong><span>位玩家</span></div></div></div><NightfallSky label="THE NIGHT ARCHIVE" /></div>
       <div className="nf-toolbar"><nav className="nf-nav" role="tablist" aria-label="分析视图">{TABS.map(({ id, label, icon: Icon }, index) => <button type="button" id={`nightfall-tab-${id}`} role="tab" key={id} aria-selected={view === id} aria-controls="nightfall-content" tabIndex={view === id ? 0 : -1} onKeyDown={event => handleTabKey(event, index)} onClick={() => changeView(id)}><Icon aria-hidden="true" />{label}</button>)}</nav><label className="nf-year">统计年度<select value={selectedYear} onChange={event => setSelectedYear(event.target.value)}><option value="all">全部年份</option>{years.map(year => <option value={year} key={year}>{year} 年</option>)}{selectedYear !== 'all' && !years.includes(selectedYear) && <option value={selectedYear}>{selectedYear} 年</option>}</select></label></div>
       <main className="nf-body">
         {overall && <section className="nf-balance" aria-label="阵营胜负"><div className="nf-side"><span className="nf-side-icon" aria-hidden="true">☾</span><div><strong>{rate(overall.wolf.rate)}</strong><small>狼人阵营</small></div></div><div className="nf-balance-center"><div className="nf-balance-note"><span>{overall.wolf.wins} 胜</span><span>阵营胜负</span><span>{overall.village.wins} 胜</span></div><div className="nf-balance-track" role="img" aria-label={`狼人 ${overall.wolf.wins} 胜，好人 ${overall.village.wins} 胜`}><span className="nf-wolf-bar" style={{ width: rate(overall.wolf.rate) }} /><span className="nf-village-bar" style={{ width: rate(overall.village.rate) }} /></div></div><div className="nf-side"><div><strong>{rate(overall.village.rate)}</strong><small>好人阵营</small></div><span className="nf-side-icon" aria-hidden="true">☼</span></div></section>}
@@ -175,6 +182,5 @@ export const Analytics = () => {
         </MotionSwap>
         <footer className="nf-footer"><span>NIGHTFALL · 狼人杀数据分析</span><span>每一场对局，值得被记住。</span></footer>
       </main>
-    </div>
-  </div>;
+  </NightfallFrame>;
 };

@@ -1,131 +1,19 @@
 import React, { useState, useRef, useEffect } from "react";
 import styled from "styled-components";
+import { Link } from "react-router-dom";
+import { NightfallFrame, NightfallSky } from "./NightfallFrame";
 import { message } from "antd";
-import { PlusOutlined, DeleteOutlined, DownloadOutlined, UploadOutlined, EditOutlined, CheckOutlined, CloseOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined, DownloadOutlined, UploadOutlined, EditOutlined, CheckOutlined, CloseOutlined, HistoryOutlined, SettingOutlined } from "@ant-design/icons";
 import { DEFAULT_ROLES, FACTIONS, WINNING_FACTIONS, WINNING_FACTION_COLORS, GAME_MODES, GAME_MODE_LABELS, FACTION_LABELS, DEFAULT_ROLE_KEYS, getRoleByKey, getAllRoles, generateRoleKey } from "../constants/roles";
 import { loadData, syncFromSheets, addGame, updateGame, deleteGame, addPlayer, removePlayer, addRole, removeRole, exportData, importData } from "../data/storage";
 import { getOverallWinRate } from "../data/analytics";
+import "./DataEntry.css";
 
-// ============================================================================
-// STYLED COMPONENTS - MD3 Design System
-// ============================================================================
-
-const SyncBadge = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  padding: 4px 12px;
-  border-radius: 24px;
-  background: ${(props) =>
-    props.status === "syncing" ? "#e8f0fe" :
-    props.status === "synced" ? "#e6f4ea" :
-    props.status === "error" ? "#fce8e6" : "#f1f3f4"};
-  color: ${(props) =>
-    props.status === "syncing" ? "#1a73e8" :
-    props.status === "synced" ? "#137333" :
-    props.status === "error" ? "#c5221f" : "#5f6368"};
-  transition: all 0.3s ease;
-`;
-
-const SyncDot = styled.span`
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  ${(props) => props.status === "syncing" ? `
-    animation: pulse 1.2s infinite;
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
-  ` : ""}
-`;
-
-const HeaderRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-`;
-
-const PageContainer = styled.div`
-  background: #f4f3f8;
-  padding: 28px 16px;
-  font-family: "Google Sans", Roboto, sans-serif;
-  overflow-wrap: anywhere;
-
-  .app-shell:has(&) { background: #f4f3f8; }
-
-  @media (min-width: 768px) {
-    .app-shell:has(&) { background: #fff; }
-    box-sizing: border-box;
-    max-width: 660px;
-    margin: clamp(40px, 5vw, 72px) auto 0;
-    padding: 32px;
-    border: 1px solid #d9d9e0;
-    border-radius: 24px;
-    box-shadow: 0 6px 24px rgba(24, 28, 42, .05);
-  }
-`;
-
-const Header = styled.header`
-  margin-bottom: 20px;
-`;
-
-const PageTitle = styled.h1`
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 700;
-  letter-spacing: -.03em;
-  line-height: 1.2;
-  color: #202124;
-  margin: 0;
-`;
-
-const TabBarContainer = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 20px;
-  padding: 3px;
-  border-radius: 12px;
-  background: #e7e7ed;
-`;
-
-const TabButton = styled.button`
-  background: ${(props) => (props.active ? "#fff" : "transparent")};
-  box-shadow: ${(props) => (props.active ? "0 1px 3px rgba(24, 28, 42, .12)" : "none")};
-  border: none;
-  border-radius: 9px;
-  min-height: 44px;
-  padding: 5px 6px;
-  font-size: 0.9rem;
-  font-weight: ${(props) => (props.active ? 600 : 500)};
-  color: ${(props) => (props.active ? "#1256b3" : "#494c59")};
-  cursor: pointer;
-  &:focus-visible { outline: 2px solid #1256b3; outline-offset: -2px; }
-`;
-
-const ContentContainer = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-`;
-
-const SectionCard = styled.section`
-  background: white;
-  border-radius: 16px;
-  border: 1px solid #d9d9e0;
-  padding: clamp(16px, 3vw, 22px);
-`;
-
-const SectionTitle = styled.h2`
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: #202124;
-  margin: 0 0 16px;
-`;
+const ENTRY_VIEWS = [
+  { key: "record", label: "记录对局", icon: EditOutlined },
+  { key: "history", label: "历史对局", icon: HistoryOutlined },
+  { key: "manage", label: "管理", icon: SettingOutlined },
+];
 
 const FormGroup = styled.div`
   margin-bottom: 16px;
@@ -146,102 +34,35 @@ const Label = styled.label`
   display: block;
   font-size: 0.9rem;
   font-weight: 500;
-  color: #202124;
+  color: var(--nf-ink);
   margin-bottom: 8px;
 `;
 
 const Input = styled.input`
   width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding: 10px 14px;
-  font-size: 0.9rem;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  font-family: "Google Sans", Roboto, sans-serif;
-  transition: border-color 0.2s;
-
-  &:focus {
-    outline: none;
-    border-color: #1a73e8;
-    box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
-  }
 `;
 
 const Select = styled.select`
   width: 100%;
-  min-width: 0;
-  padding: 10px 14px;
-  font-size: 0.9rem;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  font-family: "Google Sans", Roboto, sans-serif;
-  background: white;
-  cursor: pointer;
-  transition: border-color 0.2s;
-  color: #202124;
-
-  &:focus {
-    outline: none;
-    border-color: #1a73e8;
-    box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
-  }
 `;
 
-const Button = styled.button`
-  padding: 0 24px;
-  height: 40px;
-  border: none;
-  border-radius: 24px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  font-family: "Google Sans", Roboto, sans-serif;
-  transition: all 0.2s;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-
-  ${(props) => {
-    if (props.danger) {
-      return `
-        background: none;
-        border: none;
-        color: #c5221f;
-        padding: 0;
-        height: auto;
-        &:hover {
-          background: rgba(197, 34, 31, 0.1);
-        }
-      `;
-    }
-    if (props.secondary) {
-      return `
-        background: white;
-        border: 1px solid #dadce0;
-        color: #202124;
-        &:hover {
-          background: #f8f9fa;
-        }
-      `;
-    }
-    // Primary
-    return `
-      background: #1a73e8;
-      color: white;
-      &:hover {
-        background: #1557b0;
-        box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
-      }
-    `;
-  }}
+const Button = styled.button.attrs({ className: "nf-button", type: "button" })`
+  flex-shrink: 0;
+  &.nf-button {
+    ${props => !props.secondary && `
+      background: var(--nf-night);
+      border-color: var(--nf-night);
+      color: var(--nf-night-ink);
+      &:hover { background: var(--nf-night); color: var(--nf-gold); border-color: var(--nf-accent); }
+    `}
+  }
 `;
 
 const PlayerRow = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  background: #f8f9fa;
+  background: var(--nf-bg);
   border-radius: 12px;
   padding: 10px 14px;
   margin-bottom: 8px;
@@ -259,7 +80,7 @@ const PlayerRow = styled.div`
 const PlayerName = styled.div`
   font-size: 0.9rem;
   font-weight: 500;
-  color: #202124;
+  color: var(--nf-ink);
   flex: 0 0 auto;
   min-width: 60px;
   max-width: 100%;
@@ -275,30 +96,36 @@ const SwitchCheckbox = styled.input`
   width: 40px;
   height: 24px;
   cursor: pointer;
-  accent-color: #1a73e8;
+  accent-color: var(--nf-accent);
 `;
 
 const SwitchLabel = styled.label`
   font-size: 0.85rem;
-  color: #5f6368;
+  color: var(--nf-muted);
   cursor: pointer;
 `;
 
-const DeleteButton = styled.button`
-  background: none;
-  border: none;
-  color: #c5221f;
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  transition: background 0.2s;
-  border-radius: 8px;
-
-  &:hover {
-    background: rgba(197, 34, 31, 0.1);
+const DeleteButton = styled.button.attrs({ type: "button" })`
+  && {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    min-width: 36px;
+    padding: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--nf-wolf);
   }
+  &:hover { background: var(--nf-bg); }
 `;
+
+const factionColors = {
+  [FACTIONS.WOLF]: "var(--nf-wolf)",
+  [FACTIONS.VILLAGER]: "var(--nf-village)",
+  [FACTIONS.GOD]: "var(--nf-accent)",
+};
 
 const Chip = styled.div`
   display: inline-flex;
@@ -306,33 +133,44 @@ const Chip = styled.div`
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  background: #e8f0fe;
-  color: #1a73e8;
-  border-radius: 8px;
-  padding: 6px 12px;
-  margin: 4px 4px 4px 0;
-  font-size: 0.85rem;
+  border: 1px solid var(--nf-border);
+  border-radius: 7px;
+  padding: 5px 10px;
+  background: var(--nf-bg);
+  color: ${props => factionColors[props.$faction] || "var(--nf-ink)"};
+  font-size: .8125rem;
   font-weight: 500;
 `;
 
-const ChipRemove = styled.button`
-  background: none;
-  border: none;
-  color: #1a73e8;
-  cursor: pointer;
-  padding: 0;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-
-  &:hover {
-    color: #0d47a1;
+const ChoiceChip = styled.button.attrs({ type: "button", className: "nf-button" })`
+  &.nf-button {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: .875rem;
   }
+  &.nf-button[data-tone="wolf"][aria-pressed="true"] {
+    color: var(--nf-wolf);
+    border-color: var(--nf-wolf);
+    background: color-mix(in srgb, var(--nf-wolf) 12%, var(--nf-panel));
+  }
+`;
+
+const ChipRemove = styled.button.attrs({ type: "button" })`
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  &:hover { color: var(--nf-wolf); }
 `;
 
 const ChipsContainer = styled.div`
   display: flex;
   flex-wrap: wrap;
+  gap: 6px;
   margin-top: 8px;
 `;
 
@@ -349,10 +187,10 @@ const GameHistoryList = styled.div`
 `;
 
 const GameHistoryCard = styled.div`
-  background: white;
+  background: var(--nf-panel);
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--nf-border);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -381,28 +219,18 @@ const GameMeta = styled.div`
 
 const GameDate = styled.div`
   font-size: 0.85rem;
-  color: #5f6368;
+  color: var(--nf-muted);
 `;
 
 const GameWinner = styled.div`
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 0.85rem;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: .8125rem;
   font-weight: 600;
   white-space: nowrap;
-  ${(props) => {
-    if (props.winner === "wolf") {
-      return `
-        background: rgba(197, 34, 31, 0.15);
-        color: #c5221f;
-      `;
-    } else {
-      return `
-        background: rgba(19, 115, 51, 0.15);
-        color: #137333;
-      `;
-    }
-  }}
+  color: ${props => props.winner === "wolf" ? "var(--nf-wolf)" : "var(--nf-village)"};
+  background: var(--nf-bg);
+  background: color-mix(in srgb, currentColor 12%, var(--nf-panel));
 `;
 
 const GamePlayers = styled.div`
@@ -418,19 +246,19 @@ const PlayerChip = styled.div`
   flex-wrap: wrap;
   max-width: 100%;
   gap: 4px;
-  background: #f8f9fa;
+  background: var(--nf-bg);
   border-radius: 8px;
   padding: 4px 8px;
   font-size: 0.8rem;
 `;
 
 const PlayerChipName = styled.span`
-  color: #202124;
+  color: var(--nf-ink);
   font-weight: 500;
 `;
 
 const PlayerChipRole = styled.span`
-  color: ${(props) => props.color || "#1a73e8"};
+  color: ${(props) => props.color || "var(--nf-accent)"};
   font-weight: 600;
   font-size: 0.75rem;
 `;
@@ -442,43 +270,30 @@ const GameActionsContainer = styled.div`
   align-items: center;
 `;
 
-const GameDeleteButton = styled.button`
-  background: none;
-  border: none;
-  color: #c5221f;
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  border-radius: 8px;
-  transition: background 0.2s;
-
-  &:hover {
-    background: rgba(197, 34, 31, 0.1);
-  }
+const GameDeleteButton = styled(DeleteButton)`
+  &&[data-action="edit"] { color: var(--nf-accent); }
 `;
 
 const StatCard = styled.div`
-  background: white;
+  background: var(--nf-panel);
+  border: 1px solid var(--nf-border);
   border-radius: 12px;
-  padding: 12px;
+  padding: 14px;
   text-align: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
 `;
 
 const StatValue = styled.div`
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: ${(props) => props.color || "#1a73e8"};
+  font-family: Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.75rem;
+  font-weight: 400;
+  color: ${(props) => props.color || "var(--nf-accent)"};
   margin-bottom: 4px;
 `;
 
 const StatLabel = styled.div`
   font-size: 0.75rem;
-  color: #5f6368;
+  color: var(--nf-muted);
   font-weight: 500;
 `;
 
@@ -490,7 +305,7 @@ const StatGrid = styled.div`
 
 const EmptyState = styled.div`
   text-align: center;
-  color: #5f6368;
+  color: var(--nf-muted);
   padding: 32px 16px;
   font-size: 0.9rem;
 `;
@@ -721,55 +536,45 @@ export const DataEntry = () => {
   // RENDER
   // ============================================================================
 
-  return (
-    <PageContainer>
-      <Header>
-        <HeaderRow>
-          <PageTitle>🐺 Werewolf Game Tracker</PageTitle>
-          {syncStatus !== "idle" && (
-            <SyncBadge status={syncStatus}>
-              <SyncDot status={syncStatus} />
-              {syncStatus === "syncing" && "同步中..."}
-              {syncStatus === "synced" && "已同步 ✓"}
-              {syncStatus === "error" && "同步失败"}
-            </SyncBadge>
-          )}
-        </HeaderRow>
-        <TabBarContainer>
-          <TabButton
-            active={activeTab === "record"}
-            aria-pressed={activeTab === "record"}
-            onClick={() => setActiveTab("record")}
-          >
-            Record Game
-          </TabButton>
-          <TabButton
-            active={activeTab === "history"}
-            aria-pressed={activeTab === "history"}
-            onClick={() => setActiveTab("history")}
-          >
-            History
-          </TabButton>
-          <TabButton
-            active={activeTab === "manage"}
-            aria-pressed={activeTab === "manage"}
-            onClick={() => setActiveTab("manage")}
-          >
-            Manage
-          </TabButton>
-        </TabBarContainer>
-      </Header>
+  const syncText = { idle: "本地记录", syncing: "同步中…", synced: "已同步", error: "同步失败" }[syncStatus];
 
-      <ContentContainer>
+  return (
+    <NightfallFrame className="nf-entry-page" actions={<>
+      <Link to="/game-analysis/analytics">数据分析</Link>
+      <span className={`nf-status is-${syncStatus}`} role="status">{syncText}</span>
+    </>}>
+      <div className="nf-hero nf-entry-hero">
+        <div className="nf-hero-copy">
+          <h1 className="nf-title">狼人杀对局记录</h1>
+          <div className="nf-hero-stats">
+            <div className="nf-hero-stat"><strong>{games.length}</strong><span>场已记录对局</span></div>
+            <div className="nf-hero-stat"><strong>{data.players.length}</strong><span>位已登记玩家</span></div>
+          </div>
+        </div>
+        <NightfallSky />
+      </div>
+
+      <div className="nf-toolbar">
+        <nav className="nf-nav" aria-label="对局记录视图">
+          {ENTRY_VIEWS.map(({ key, label, icon: Icon }) => (
+            <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}>
+              <Icon aria-hidden="true" />{label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className={`nf-body nf-entry-${activeTab}${activeTab === "history" ? "" : " nf-main"}`}>
         {/* ====== RECORD TAB ====== */}
         {activeTab === "record" && (
           <>
-            <SectionCard>
-              <SectionTitle>游戏信息</SectionTitle>
+            <section className="nf-board nf-dossier nf-entry-settings">
+              <h2 className="nf-section-title">游戏信息</h2>
 
               <FormGroup>
-                <Label>日期</Label>
+                <Label htmlFor="nf-game-date">日期</Label>
                 <DatePickerInput
+                  id="nf-game-date"
                   type="datetime-local"
                   lang="zh-CN"
                   value={gameDate}
@@ -779,8 +584,9 @@ export const DataEntry = () => {
 
               <FormColumns>
                 <FormGroup>
-                  <Label>游戏模式</Label>
+                  <Label htmlFor="nf-game-mode">游戏模式</Label>
                   <Select
+                    id="nf-game-mode"
                     value={gameMode}
                     onChange={(e) => {
                       const newMode = e.target.value;
@@ -799,8 +605,9 @@ export const DataEntry = () => {
                 </FormGroup>
 
                 <FormGroup>
-                  <Label>获胜阵营</Label>
+                  <Label htmlFor="nf-game-winner">获胜阵营</Label>
                   <Select
+                    id="nf-game-winner"
                     value={gameWinner}
                     onChange={(e) => setGameWinner(e.target.value)}
                   >
@@ -809,34 +616,22 @@ export const DataEntry = () => {
                   </Select>
                 </FormGroup>
               </FormColumns>
-            </SectionCard>
+            </section>
 
-            <SectionCard>
-              <SectionTitle>玩家</SectionTitle>
+            <div className="nf-entry-roster">
+              <section className="nf-board">
+                <h2 className="nf-section-title">玩家</h2>
 
-              {gamePlayers.length === 0 ? (
-                <EmptyState>还没有添加玩家</EmptyState>
-              ) : (
-                gamePlayers.map((player, idx) => (
-                  <PlayerRow key={idx}>
-                    <PlayerName>{player.name}</PlayerName>
-                    <Select
-                      value={player.role}
-                      onChange={(e) =>
-                        updateGamePlayer(idx, "role", e.target.value)
-                      }
-                    >
-                      {allRoles.map((role) => (
-                        <option key={role.key} value={role.key}>
-                          {role.name}
-                        </option>
-                      ))}
-                    </Select>
-                    {gameMode === GAME_MODES.DOUBLE_IDENTITY && (
+                {gamePlayers.length === 0 ? (
+                  <EmptyState>还没有添加玩家</EmptyState>
+                ) : (
+                  gamePlayers.map((player, idx) => (
+                    <PlayerRow key={idx}>
+                      <PlayerName>{player.name}</PlayerName>
                       <Select
-                        value={player.role2 || "villager"}
+                        value={player.role}
                         onChange={(e) =>
-                          updateGamePlayer(idx, "role2", e.target.value)
+                          updateGamePlayer(idx, "role", e.target.value)
                         }
                       >
                         {allRoles.map((role) => (
@@ -845,139 +640,136 @@ export const DataEntry = () => {
                           </option>
                         ))}
                       </Select>
-                    )}
-                    {(() => {
-                      const r1 = getAllRoles(customRoles).find((r) => r.key === player.role);
-                      const r2 = player.role2 ? getAllRoles(customRoles).find((r) => r.key === player.role2) : null;
-                      const needsSide = (r1 && r1.needsSideOverride) || (r2 && r2.needsSideOverride);
-                      if (!needsSide) return null;
-                      return (
+                      {gameMode === GAME_MODES.DOUBLE_IDENTITY && (
                         <Select
-                          value={player.side || "village"}
-                          onChange={(e) => updateGamePlayer(idx, "side", e.target.value)}
-                          style={{ fontSize: "0.8rem", minWidth: "90px" }}
+                          value={player.role2 || "villager"}
+                          onChange={(e) =>
+                            updateGamePlayer(idx, "role2", e.target.value)
+                          }
                         >
-                          <option value="village">好人阵营</option>
-                          <option value="wolf">狼人阵营</option>
+                          {allRoles.map((role) => (
+                            <option key={role.key} value={role.key}>
+                              {role.name}
+                            </option>
+                          ))}
                         </Select>
-                      );
-                    })()}
-                    <DeleteButton onClick={() => removeGamePlayer(idx)}>
-                      <DeleteOutlined />
-                    </DeleteButton>
-                  </PlayerRow>
-                ))
-              )}
+                      )}
+                      {(() => {
+                        const r1 = getAllRoles(customRoles).find((r) => r.key === player.role);
+                        const r2 = player.role2 ? getAllRoles(customRoles).find((r) => r.key === player.role2) : null;
+                        const needsSide = (r1 && r1.needsSideOverride) || (r2 && r2.needsSideOverride);
+                        if (!needsSide) return null;
+                        return (
+                          <Select
+                            value={player.side || "village"}
+                            onChange={(e) => updateGamePlayer(idx, "side", e.target.value)}
+                            style={{ fontSize: "0.8rem", minWidth: "90px" }}
+                          >
+                            <option value="village">好人阵营</option>
+                            <option value="wolf">狼人阵营</option>
+                          </Select>
+                        );
+                      })()}
+                      <DeleteButton onClick={() => removeGamePlayer(idx)}>
+                        <DeleteOutlined />
+                      </DeleteButton>
+                    </PlayerRow>
+                  ))
+                )}
 
-              <FormGroup style={{ marginTop: "16px" }}>
-                <Label>{"添加玩家（点击选择）"}</Label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                  {data.players.map((player) => {
-                    const isAdded = gamePlayers.some((gp) => gp.name === player);
-                    return (
-                      <Chip
-                        key={player}
-                        style={{
-                          cursor: "pointer",
-                          background: isAdded ? "#e8f0fe" : "#f1f3f4",
-                          color: isAdded ? "#1a73e8" : "#5f6368",
-                          fontWeight: isAdded ? 600 : 400,
-                          border: isAdded ? "1.5px solid #1a73e8" : "1.5px solid transparent",
-                        }}
-                        onClick={() => {
-                          if (isAdded) {
-                            setGamePlayers(gamePlayers.filter((gp) => gp.name !== player));
-                            setGameMvps(gameMvps.filter((n) => n !== player));
-                            setGameScapegoats(gameScapegoats.filter((n) => n !== player));
-                          } else {
-                            const newPlayer = { name: player, role: "villager" };
-                            if (gameMode === GAME_MODES.DOUBLE_IDENTITY) {
-                              newPlayer.role2 = "villager";
-                            }
-                            setGamePlayers([...gamePlayers, newPlayer]);
-                          }
-                        }}
-                      >
-                        {isAdded ? "\u2713 " : "+ "}{player}
-                      </Chip>
-                    );
-                  })}
-                </div>
-              </FormGroup>
-            </SectionCard>
-
-            {gamePlayers.length > 0 && (
-              <SectionCard>
-                <SectionTitle>🏅 MVP</SectionTitle>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  {gamePlayers.map((p) => {
-                    const isMvp = gameMvps.includes(p.name);
-                    return (
-                      <Chip
-                        key={p.name}
-                        style={{
-                          background: isMvp ? "#e8f0fe" : "#f1f3f4",
-                          color: isMvp ? "#1a73e8" : "#5f6368",
-                          cursor: "pointer",
-                          fontWeight: isMvp ? 600 : 400,
-                          border: isMvp ? "1.5px solid #1a73e8" : "1.5px solid transparent",
-                        }}
-                        onClick={() => {
-                          if (isMvp) {
-                            setGameMvps(gameMvps.filter((n) => n !== p.name));
-                          } else {
-                            setGameMvps([...gameMvps, p.name]);
-                          }
-                        }}
-                      >
-                        {isMvp && "⭐ "}{p.name}
-                      </Chip>
-                    );
-                  })}
-                </div>
-                <span style={{ fontSize: "0.8rem", color: "#5f6368", marginTop: "8px", display: "block" }}>
-                  点击选择本局 MVP（可多选）
-                </span>
-                <div style={{ marginTop: "16px" }}>
-                  <SectionTitle>🫣 背锅侠</SectionTitle>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                    {gamePlayers.map((p) => {
-                      const isScapegoat = gameScapegoats.includes(p.name);
+                <FormGroup style={{ marginTop: "16px" }}>
+                  <Label>{"添加玩家（点击选择）"}</Label>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                    {data.players.map((player) => {
+                      const isAdded = gamePlayers.some((gp) => gp.name === player);
                       return (
-                        <Chip
-                          key={p.name}
-                          style={{
-                            background: isScapegoat ? "#fce8e6" : "#f1f3f4",
-                            color: isScapegoat ? "#c5221f" : "#5f6368",
-                            cursor: "pointer",
-                            fontWeight: isScapegoat ? 600 : 400,
-                            border: isScapegoat ? "1.5px solid #c5221f" : "1.5px solid transparent",
-                          }}
+                        <ChoiceChip
+                          key={player}
+                          aria-pressed={isAdded}
                           onClick={() => {
-                            if (isScapegoat) {
-                              setGameScapegoats(gameScapegoats.filter((n) => n !== p.name));
+                            if (isAdded) {
+                              setGamePlayers(gamePlayers.filter((gp) => gp.name !== player));
+                              setGameMvps(gameMvps.filter((n) => n !== player));
+                              setGameScapegoats(gameScapegoats.filter((n) => n !== player));
                             } else {
-                              setGameScapegoats([...gameScapegoats, p.name]);
+                              const newPlayer = { name: player, role: "villager" };
+                              if (gameMode === GAME_MODES.DOUBLE_IDENTITY) {
+                                newPlayer.role2 = "villager";
+                              }
+                              setGamePlayers([...gamePlayers, newPlayer]);
                             }
                           }}
                         >
-                          {isScapegoat && "💀 "}{p.name}
-                        </Chip>
+                          {isAdded ? "\u2713 " : "+ "}{player}
+                        </ChoiceChip>
                       );
                     })}
                   </div>
-                  <span style={{ fontSize: "0.8rem", color: "#5f6368", marginTop: "8px", display: "block" }}>
-                    点击选择本局背锅侠（可多选）
-                  </span>
-                </div>
-              </SectionCard>
-            )}
+                </FormGroup>
+              </section>
 
-            <ButtonGroup>
-              <Button onClick={handleSubmitGame}>
-                <PlusOutlined /> 保存游戏
-              </Button>
-            </ButtonGroup>
+              {gamePlayers.length > 0 && (
+                <section className="nf-board">
+                  <h2 className="nf-section-title">🏅 MVP</h2>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {gamePlayers.map((p) => {
+                      const isMvp = gameMvps.includes(p.name);
+                      return (
+                        <ChoiceChip
+                          key={p.name}
+                          aria-pressed={isMvp}
+                          onClick={() => {
+                            if (isMvp) {
+                              setGameMvps(gameMvps.filter((n) => n !== p.name));
+                            } else {
+                              setGameMvps([...gameMvps, p.name]);
+                            }
+                          }}
+                        >
+                          {isMvp && "⭐ "}{p.name}
+                        </ChoiceChip>
+                      );
+                    })}
+                  </div>
+                  <span style={{ fontSize: "0.8rem", color: "var(--nf-muted)", marginTop: "8px", display: "block" }}>
+                    点击选择本局 MVP（可多选）
+                  </span>
+                  <div style={{ marginTop: "16px" }}>
+                    <h2 className="nf-section-title">🫣 背锅侠</h2>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                      {gamePlayers.map((p) => {
+                        const isScapegoat = gameScapegoats.includes(p.name);
+                        return (
+                          <ChoiceChip
+                            key={p.name}
+                            aria-pressed={isScapegoat}
+                            data-tone="wolf"
+                            onClick={() => {
+                              if (isScapegoat) {
+                                setGameScapegoats(gameScapegoats.filter((n) => n !== p.name));
+                              } else {
+                                setGameScapegoats([...gameScapegoats, p.name]);
+                              }
+                            }}
+                          >
+                            {isScapegoat && "💀 "}{p.name}
+                          </ChoiceChip>
+                        );
+                      })}
+                    </div>
+                    <span style={{ fontSize: "0.8rem", color: "var(--nf-muted)", marginTop: "8px", display: "block" }}>
+                      点击选择本局背锅侠（可多选）
+                    </span>
+                  </div>
+                </section>
+              )}
+
+              <ButtonGroup>
+                <Button onClick={handleSubmitGame}>
+                  <PlusOutlined /> 保存游戏
+                </Button>
+              </ButtonGroup>
+            </div>
           </>
         )}
 
@@ -987,25 +779,25 @@ export const DataEntry = () => {
             {overallWin && (
               <StatGrid>
                 <StatCard>
-                  <StatValue color="#c5221f">
+                  <StatValue color="var(--nf-wolf)">
                     {overallWin.wolf.wins}
                   </StatValue>
                   <StatLabel>狼人胜场</StatLabel>
                 </StatCard>
                 <StatCard>
-                  <StatValue color="#137333">
+                  <StatValue color="var(--nf-village)">
                     {overallWin.village.wins}
                   </StatValue>
                   <StatLabel>好人胜场</StatLabel>
                 </StatCard>
                 <StatCard>
-                  <StatValue color="#c5221f">
+                  <StatValue color="var(--nf-wolf)">
                     {(overallWin.wolf.rate * 100).toFixed(1)}%
                   </StatValue>
                   <StatLabel>狼人胜率</StatLabel>
                 </StatCard>
                 <StatCard>
-                  <StatValue color="#137333">
+                  <StatValue color="var(--nf-village)">
                     {(overallWin.village.rate * 100).toFixed(1)}%
                   </StatValue>
                   <StatLabel>好人胜率</StatLabel>
@@ -1013,8 +805,8 @@ export const DataEntry = () => {
               </StatGrid>
             )}
 
-            <SectionCard>
-              <SectionTitle>近期游戏</SectionTitle>
+            <section className="nf-board">
+              <h2 className="nf-section-title">近期游戏</h2>
               {games.length === 0 ? (
                 <EmptyState>暂无游戏记录</EmptyState>
               ) : (
@@ -1055,16 +847,16 @@ export const DataEntry = () => {
                               </div>
                               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                 {editPlayers.map((p, idx) => (
-                                  <div key={idx} style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center", background: "#f8f9fa", borderRadius: "8px", padding: "6px 10px" }}>
+                                  <div key={idx} style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center", background: "var(--nf-bg)", borderRadius: "8px", padding: "6px 10px" }}>
                                     <span style={{ fontWeight: 500, minWidth: "60px", fontSize: "0.85rem" }}>{p.name}</span>
-                                    <select
+                                    <Select
                                       value={p.role}
                                       onChange={(e) => {
                                         const copy = [...editPlayers];
                                         copy[idx] = { ...copy[idx], role: e.target.value };
                                         setEditPlayers(copy);
                                       }}
-                                      style={{ fontSize: "0.8rem", padding: "6px 8px", borderRadius: "6px", flex: "1 1 7rem", border: "1px solid #dadce0", background: "white", color: "#202124", fontFamily: "'Google Sans', Roboto, sans-serif" }}
+                                      style={{ flex: "1 1 7rem" }}
                                     >
                                       {!allRoles.some((r) => r.key === p.role) && (
                                         <option value={p.role}>{p.role} (未知角色)</option>
@@ -1072,7 +864,7 @@ export const DataEntry = () => {
                                       {allRoles.map((r) => (
                                         <option key={r.key} value={r.key}>{r.name}</option>
                                       ))}
-                                    </select>
+                                    </Select>
                                     {editMode === GAME_MODES.DOUBLE_IDENTITY && (
                                       <Select
                                         value={p.role2 || "villager"}
@@ -1125,15 +917,9 @@ export const DataEntry = () => {
                                   {editPlayers.map((p) => {
                                     const isMvp = editMvps.includes(p.name);
                                     return (
-                                      <Chip
+                                      <ChoiceChip
                                         key={p.name}
-                                        style={{
-                                          background: isMvp ? "#fef3c7" : "#f1f3f4",
-                                          color: isMvp ? "#b45309" : "#5f6368",
-                                          cursor: "pointer",
-                                          fontWeight: isMvp ? 600 : 400,
-                                          fontSize: "0.8rem",
-                                        }}
+                                        aria-pressed={isMvp}
                                         onClick={() => {
                                           if (isMvp) {
                                             setEditMvps(editMvps.filter((n) => n !== p.name));
@@ -1143,7 +929,7 @@ export const DataEntry = () => {
                                         }}
                                       >
                                         {isMvp && "⭐ "}{p.name}
-                                      </Chip>
+                                      </ChoiceChip>
                                     );
                                   })}
                                 </div>
@@ -1154,15 +940,10 @@ export const DataEntry = () => {
                                   {editPlayers.map((p) => {
                                     const isSg = editScapegoats.includes(p.name);
                                     return (
-                                      <Chip
+                                      <ChoiceChip
                                         key={p.name}
-                                        style={{
-                                          background: isSg ? "#fce8e6" : "#f1f3f4",
-                                          color: isSg ? "#c5221f" : "#5f6368",
-                                          cursor: "pointer",
-                                          fontWeight: isSg ? 600 : 400,
-                                          fontSize: "0.8rem",
-                                        }}
+                                        aria-pressed={isSg}
+                                        data-tone="wolf"
                                         onClick={() => {
                                           if (isSg) {
                                             setEditScapegoats(editScapegoats.filter((n) => n !== p.name));
@@ -1172,16 +953,16 @@ export const DataEntry = () => {
                                         }}
                                       >
                                         {isSg && "💀 "}{p.name}
-                                      </Chip>
+                                      </ChoiceChip>
                                     );
                                   })}
                                 </div>
                               </div>
                               <div style={{ display: "flex", gap: "8px" }}>
-                                <Button onClick={saveEditGame} style={{ background: "#1a73e8", color: "#fff" }}>
+                                <Button onClick={saveEditGame}>
                                   <CheckOutlined /> 保存
                                 </Button>
-                                <Button onClick={cancelEditGame} style={{ background: "#f1f3f4", color: "#5f6368" }}>
+                                <Button secondary onClick={cancelEditGame}>
                                   <CloseOutlined /> 取消
                                 </Button>
                               </div>
@@ -1195,41 +976,20 @@ export const DataEntry = () => {
                                   {winnerLabel}
                                 </GameWinner>
                                 {modeLabel && (
-                                  <span style={{
-                                    color: "#1a73e8",
-                                    fontSize: "0.75rem",
-                                    fontWeight: 500,
-                                    background: "#e8f0fe",
-                                    padding: "2px 8px",
-                                    borderRadius: "12px",
-                                  }}>
+                                  <span className="nf-pill">
                                     {modeLabel}
                                   </span>
                                 )}
-                                <span style={{ color: "#5f6368", fontSize: "0.85rem" }}>
+                                <span style={{ color: "var(--nf-muted)", fontSize: "0.85rem" }}>
                                   {game.players.length} 人
                                 </span>
                                 {game.mvps && game.mvps.length > 0 && (
-                                  <span style={{
-                                    color: "#b45309",
-                                    fontSize: "0.75rem",
-                                    fontWeight: 500,
-                                    background: "#fef3c7",
-                                    padding: "2px 8px",
-                                    borderRadius: "12px",
-                                  }}>
+                                  <span className="nf-pill">
                                     🏅 MVP: {game.mvps.join(", ")}
                                   </span>
                                 )}
                                 {game.scapegoats && game.scapegoats.length > 0 && (
-                                  <span style={{
-                                    color: "#c5221f",
-                                    fontSize: "0.75rem",
-                                    fontWeight: 500,
-                                    background: "#fce8e6",
-                                    padding: "2px 8px",
-                                    borderRadius: "12px",
-                                  }}>
+                                  <span className="nf-pill" style={{ color: "var(--nf-wolf)", background: "var(--nf-bg)" }}>
                                     💀 背锅侠: {game.scapegoats.join(", ")}
                                   </span>
                                 )}
@@ -1237,31 +997,15 @@ export const DataEntry = () => {
                               <GamePlayers>
                                 {game.players.map((p, idx) => {
                                   const role = getRoleByKey(p.role, customRoles);
-                                  const roleColor = role
-                                    ? (() => {
-                                        if (role.faction === FACTIONS.WOLF)
-                                          return "#c5221f";
-                                        if (role.faction === FACTIONS.VILLAGER)
-                                          return "#137333";
-                                        return "#1a73e8";
-                                      })()
-                                    : "#5f6368";
                                   const role2 = p.role2 ? getRoleByKey(p.role2, customRoles) : null;
-                                  const role2Color = role2
-                                    ? (() => {
-                                        if (role2.faction === FACTIONS.WOLF) return "#c5221f";
-                                        if (role2.faction === FACTIONS.VILLAGER) return "#137333";
-                                        return "#1a73e8";
-                                      })()
-                                    : null;
                                   return (
                                     <PlayerChip key={idx}>
                                       <PlayerChipName>{p.name}</PlayerChipName>
-                                      <PlayerChipRole color={roleColor}>
+                                      <PlayerChipRole color={factionColors[role?.faction]}>
                                         {role?.name}
                                       </PlayerChipRole>
                                       {role2 && (
-                                        <PlayerChipRole color={role2Color}>
+                                        <PlayerChipRole color={factionColors[role2.faction]}>
                                           {role2.name}
                                         </PlayerChipRole>
                                       )}
@@ -1272,7 +1016,7 @@ export const DataEntry = () => {
                               <GameActionsContainer>
                                 <GameDeleteButton
                                   onClick={() => startEditGame(game)}
-                                  style={{ color: "#1a73e8" }}
+                                  data-action="edit"
                                 >
                                   <EditOutlined />
                                 </GameDeleteButton>
@@ -1297,15 +1041,15 @@ export const DataEntry = () => {
                     })}
                 </GameHistoryList>
               )}
-            </SectionCard>
+            </section>
           </>
         )}
 
         {/* ====== MANAGE TAB ====== */}
         {activeTab === "manage" && (
           <>
-            <SectionCard>
-              <SectionTitle>已知玩家</SectionTitle>
+            <section className="nf-board">
+              <h2 className="nf-section-title">已知玩家</h2>
 
               <FormGroup>
                 <Label>添加玩家</Label>
@@ -1341,10 +1085,10 @@ export const DataEntry = () => {
                   ))}
                 </ChipsContainer>
               )}
-            </SectionCard>
+            </section>
 
-            <SectionCard>
-              <SectionTitle>角色管理</SectionTitle>
+            <section className="nf-board">
+              <h2 className="nf-section-title">角色管理</h2>
 
               <FormGroup>
                 <Label>添加自定义角色</Label>
@@ -1393,12 +1137,8 @@ export const DataEntry = () => {
               <Label style={{ marginTop: "12px", marginBottom: "8px" }}>默认角色</Label>
               <ChipsContainer>
                 {DEFAULT_ROLES.map((role) => {
-                  const color = role.faction === FACTIONS.WOLF ? "#c5221f"
-                    : role.faction === FACTIONS.GOD ? "#1a73e8" : "#137333";
-                  const bg = role.faction === FACTIONS.WOLF ? "#fce8e6"
-                    : role.faction === FACTIONS.GOD ? "#e8f0fe" : "#e6f4ea";
                   return (
-                    <Chip key={role.key} style={{ background: bg, color }}>
+                    <Chip key={role.key} $faction={role.faction}>
                       <span>{role.name}</span>
                     </Chip>
                   );
@@ -1410,12 +1150,8 @@ export const DataEntry = () => {
                   <Label style={{ marginTop: "16px", marginBottom: "8px" }}>自定义角色</Label>
                   <ChipsContainer>
                     {customRoles.map((role) => {
-                      const color = role.faction === FACTIONS.WOLF ? "#c5221f"
-                        : role.faction === FACTIONS.GOD ? "#1a73e8" : "#137333";
-                      const bg = role.faction === FACTIONS.WOLF ? "#fce8e6"
-                        : role.faction === FACTIONS.GOD ? "#e8f0fe" : "#e6f4ea";
                       return (
-                        <Chip key={role.key} style={{ background: bg, color }}>
+                        <Chip key={role.key} $faction={role.faction}>
                           <span>{role.name}</span>
                           <ChipRemove onClick={() => {
                             const newData = removeRole(role.key);
@@ -1430,10 +1166,10 @@ export const DataEntry = () => {
                   </ChipsContainer>
                 </>
               )}
-            </SectionCard>
+            </section>
 
-            <SectionCard>
-              <SectionTitle>数据管理</SectionTitle>
+            <section className="nf-board nf-entry-data">
+              <h2 className="nf-section-title">数据管理</h2>
 
               <ButtonGroup>
                 <Button onClick={handleExport}>
@@ -1450,11 +1186,11 @@ export const DataEntry = () => {
                   style={{ display: "none" }}
                 />
               </ButtonGroup>
-            </SectionCard>
+            </section>
           </>
         )}
-      </ContentContainer>
-    </PageContainer>
+      </div>
+    </NightfallFrame>
   );
 };
 
