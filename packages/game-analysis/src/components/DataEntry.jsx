@@ -51,76 +51,73 @@ const HeaderRow = styled.div`
 `;
 
 const PageContainer = styled.div`
-  background: #f8f9fa;
-  min-height: 100vh;
-  padding: 24px;
+  background: #f4f3f8;
+  padding: 28px 16px;
   font-family: "Google Sans", Roboto, sans-serif;
-`;
+  overflow-wrap: anywhere;
 
-const Header = styled.div`
-  max-width: 1000px;
-  margin: 0 auto 32px;
-`;
+  .app-shell:has(&) { background: #f4f3f8; }
 
-const PageTitle = styled.h1`
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #202124;
-  margin: 0 0 8px;
-`;
-
-const TabBarContainer = styled.div`
-  display: flex;
-  gap: 8px;
-  margin-top: 24px;
-  border-bottom: 1px solid #dadce0;
-`;
-
-const TabButton = styled.button`
-  background: none;
-  border: none;
-  padding: 12px 16px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: ${(props) => (props.active ? "#1a73e8" : "#5f6368")};
-  cursor: pointer;
-  position: relative;
-  transition: color 0.2s;
-  
-  ${(props) =>
-    props.active &&
-    `
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: -1px;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: #1a73e8;
-    }
-  `}
-  
-  &:hover {
-    color: #1a73e8;
+  @media (min-width: 768px) {
+    .app-shell:has(&) { background: #fff; }
+    box-sizing: border-box;
+    max-width: 660px;
+    margin: clamp(40px, 5vw, 72px) auto 0;
+    padding: 32px;
+    border: 1px solid #d9d9e0;
+    border-radius: 24px;
+    box-shadow: 0 6px 24px rgba(24, 28, 42, .05);
   }
 `;
 
-const ContentContainer = styled.div`
-  max-width: 1000px;
-  margin: 0 auto;
+const Header = styled.header`
+  margin-bottom: 20px;
 `;
 
-const Card = styled.div`
+const PageTitle = styled.h1`
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  color: #202124;
+  margin: 0;
+`;
+
+const TabBarContainer = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 20px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #e7e7ed;
+`;
+
+const TabButton = styled.button`
+  background: ${(props) => (props.active ? "#fff" : "transparent")};
+  box-shadow: ${(props) => (props.active ? "0 1px 3px rgba(24, 28, 42, .12)" : "none")};
+  border: none;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 5px 6px;
+  font-size: 0.9rem;
+  font-weight: ${(props) => (props.active ? 600 : 500)};
+  color: ${(props) => (props.active ? "#1256b3" : "#494c59")};
+  cursor: pointer;
+  &:focus-visible { outline: 2px solid #1256b3; outline-offset: -2px; }
+`;
+
+const ContentContainer = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+`;
+
+const SectionCard = styled.section`
   background: white;
   border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-`;
-
-const SectionCard = styled(Card)`
-  border-radius: 24px;
+  border: 1px solid #d9d9e0;
+  padding: clamp(16px, 3vw, 22px);
 `;
 
 const SectionTitle = styled.h2`
@@ -138,6 +135,13 @@ const FormGroup = styled.div`
   }
 `;
 
+const FormColumns = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+  & > ${FormGroup} { margin: 0; }
+`;
+
 const Label = styled.label`
   display: block;
   font-size: 0.9rem;
@@ -148,6 +152,8 @@ const Label = styled.label`
 
 const Input = styled.input`
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 14px;
   font-size: 0.9rem;
   border: 1px solid #dadce0;
@@ -164,6 +170,7 @@ const Input = styled.input`
 
 const Select = styled.select`
   width: 100%;
+  min-width: 0;
   padding: 10px 14px;
   font-size: 0.9rem;
   border: 1px solid #dadce0;
@@ -255,6 +262,7 @@ const PlayerName = styled.div`
   color: #202124;
   flex: 0 0 auto;
   min-width: 60px;
+  max-width: 100%;
 `;
 
 const SwitchContainer = styled.div`
@@ -296,6 +304,8 @@ const Chip = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   background: #e8f0fe;
   color: #1a73e8;
   border-radius: 8px;
@@ -329,7 +339,6 @@ const ChipsContainer = styled.div`
 const ButtonGroup = styled.div`
   display: flex;
   gap: 12px;
-  margin-top: 24px;
   flex-wrap: wrap;
 `;
 
@@ -344,29 +353,35 @@ const GameHistoryCard = styled.div`
   border-radius: 12px;
   padding: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 8px;
+  overflow-wrap: anywhere;
+`;
 
-  @media (max-width: 640px) {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+const GameHistoryEditor = styled.div`
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+
+  input, select { min-width: 0; max-width: 100%; }
 `;
 
 const GameMeta = styled.div`
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 1;
+  gap: 6px 10px;
   flex-wrap: wrap;
+  min-width: 0;
 `;
 
 const GameDate = styled.div`
   font-size: 0.85rem;
   color: #5f6368;
-  white-space: nowrap;
 `;
 
 const GameWinner = styled.div`
@@ -391,21 +406,22 @@ const GameWinner = styled.div`
 `;
 
 const GamePlayers = styled.div`
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  flex: 1;
 `;
 
 const PlayerChip = styled.div`
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 4px;
   background: #f8f9fa;
   border-radius: 8px;
   padding: 4px 8px;
   font-size: 0.8rem;
-  white-space: nowrap;
 `;
 
 const PlayerChipName = styled.span`
@@ -420,11 +436,10 @@ const PlayerChipRole = styled.span`
 `;
 
 const GameActionsContainer = styled.div`
+  grid-area: 1 / 2;
   display: flex;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
-  white-space: nowrap;
-  flex-shrink: 0;
 `;
 
 const GameDeleteButton = styled.button`
@@ -435,6 +450,9 @@ const GameDeleteButton = styled.button`
   padding: 6px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   border-radius: 8px;
   transition: background 0.2s;
 
@@ -468,7 +486,6 @@ const StatGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px;
-  margin-bottom: 24px;
 `;
 
 const EmptyState = styled.div`
@@ -721,18 +738,21 @@ export const DataEntry = () => {
         <TabBarContainer>
           <TabButton
             active={activeTab === "record"}
+            aria-pressed={activeTab === "record"}
             onClick={() => setActiveTab("record")}
           >
             Record Game
           </TabButton>
           <TabButton
             active={activeTab === "history"}
+            aria-pressed={activeTab === "history"}
             onClick={() => setActiveTab("history")}
           >
             History
           </TabButton>
           <TabButton
             active={activeTab === "manage"}
+            aria-pressed={activeTab === "manage"}
             onClick={() => setActiveTab("manage")}
           >
             Manage
@@ -757,36 +777,38 @@ export const DataEntry = () => {
                 />
               </FormGroup>
 
-              <FormGroup>
-                <Label>游戏模式</Label>
-                <Select
-                  value={gameMode}
-                  onChange={(e) => {
-                    const newMode = e.target.value;
-                    setGameMode(newMode);
-                    // Reset players when mode changes to update role fields
-                    if (newMode === GAME_MODES.DOUBLE_IDENTITY) {
-                      setGamePlayers(gamePlayers.map(p => ({ ...p, role2: p.role2 || "villager" })));
-                    } else {
-                      setGamePlayers(gamePlayers.map(({ role2, ...p }) => p));
-                    }
-                  }}
-                >
-                  <option value={GAME_MODES.STANDARD}>{GAME_MODE_LABELS[GAME_MODES.STANDARD]}</option>
-                  <option value={GAME_MODES.DOUBLE_IDENTITY}>{GAME_MODE_LABELS[GAME_MODES.DOUBLE_IDENTITY]}</option>
-                </Select>
-              </FormGroup>
+              <FormColumns>
+                <FormGroup>
+                  <Label>游戏模式</Label>
+                  <Select
+                    value={gameMode}
+                    onChange={(e) => {
+                      const newMode = e.target.value;
+                      setGameMode(newMode);
+                      // Reset players when mode changes to update role fields
+                      if (newMode === GAME_MODES.DOUBLE_IDENTITY) {
+                        setGamePlayers(gamePlayers.map(p => ({ ...p, role2: p.role2 || "villager" })));
+                      } else {
+                        setGamePlayers(gamePlayers.map(({ role2, ...p }) => p));
+                      }
+                    }}
+                  >
+                    <option value={GAME_MODES.STANDARD}>{GAME_MODE_LABELS[GAME_MODES.STANDARD]}</option>
+                    <option value={GAME_MODES.DOUBLE_IDENTITY}>{GAME_MODE_LABELS[GAME_MODES.DOUBLE_IDENTITY]}</option>
+                  </Select>
+                </FormGroup>
 
-              <FormGroup>
-                <Label>获胜阵营</Label>
-                <Select
-                  value={gameWinner}
-                  onChange={(e) => setGameWinner(e.target.value)}
-                >
-                  <option value={WINNING_FACTIONS.WOLF}>🐺 狼人阵营</option>
-                  <option value={WINNING_FACTIONS.VILLAGE}>🏘️ 好人阵营</option>
-                </Select>
-              </FormGroup>
+                <FormGroup>
+                  <Label>获胜阵营</Label>
+                  <Select
+                    value={gameWinner}
+                    onChange={(e) => setGameWinner(e.target.value)}
+                  >
+                    <option value={WINNING_FACTIONS.WOLF}>🐺 狼人阵营</option>
+                    <option value={WINNING_FACTIONS.VILLAGE}>🏘️ 好人阵营</option>
+                  </Select>
+                </FormGroup>
+              </FormColumns>
             </SectionCard>
 
             <SectionCard>
@@ -1013,7 +1035,7 @@ export const DataEntry = () => {
                         <GameHistoryCard key={game.id}>
                           {editingGameId === game.id ? (
                             /* ---- EDIT MODE ---- */
-                            <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
+                            <GameHistoryEditor>
                               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                                 <DatePickerInput
                                   type="datetime-local"
@@ -1042,7 +1064,7 @@ export const DataEntry = () => {
                                         copy[idx] = { ...copy[idx], role: e.target.value };
                                         setEditPlayers(copy);
                                       }}
-                                      style={{ fontSize: "0.8rem", padding: "6px 8px", borderRadius: "6px", flex: 1, border: "1px solid #dadce0", background: "white", color: "#202124", fontFamily: "'Google Sans', Roboto, sans-serif" }}
+                                      style={{ fontSize: "0.8rem", padding: "6px 8px", borderRadius: "6px", flex: "1 1 7rem", border: "1px solid #dadce0", background: "white", color: "#202124", fontFamily: "'Google Sans', Roboto, sans-serif" }}
                                     >
                                       {!allRoles.some((r) => r.key === p.role) && (
                                         <option value={p.role}>{p.role} (未知角色)</option>
@@ -1059,7 +1081,7 @@ export const DataEntry = () => {
                                           copy[idx] = { ...copy[idx], role2: e.target.value };
                                           setEditPlayers(copy);
                                         }}
-                                        style={{ fontSize: "0.8rem", padding: "2px 6px", borderRadius: "6px", flex: 1 }}
+                                        style={{ fontSize: "0.8rem", padding: "2px 6px", borderRadius: "6px", flex: "1 1 7rem" }}
                                       >
                                         {allRoles.map((r) => (
                                           <option key={r.key} value={r.key}>{r.name}</option>
@@ -1079,7 +1101,7 @@ export const DataEntry = () => {
                                             copy[idx] = { ...copy[idx], side: e.target.value };
                                             setEditPlayers(copy);
                                           }}
-                                          style={{ fontSize: "0.75rem", padding: "2px 6px", borderRadius: "6px", minWidth: "80px" }}
+                                          style={{ fontSize: "0.75rem", padding: "2px 6px", borderRadius: "6px", flex: "1 1 6rem" }}
                                         >
                                           <option value="village">好人</option>
                                           <option value="wolf">狼人</option>
@@ -1163,7 +1185,7 @@ export const DataEntry = () => {
                                   <CloseOutlined /> 取消
                                 </Button>
                               </div>
-                            </div>
+                            </GameHistoryEditor>
                           ) : (
                             /* ---- VIEW MODE ---- */
                             <>
