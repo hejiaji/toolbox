@@ -85,7 +85,7 @@ it("pastes only the new link after the user clears a previous paste", async () =
 it.each([
   ["unavailable", undefined, /paste directly/i],
   ["denied", () => Promise.reject(new Error("denied")), /paste directly/i],
-  ["empty", () => Promise.resolve(""), /clipboard has no text/i],
+  ["empty", () => Promise.resolve(""), /no text or link/i],
 ])("keeps the field ready for manual paste when the clipboard is %s", async (_, readText, feedback) => {
   const field = renderWithClipboard(readText);
   fireEvent.change(field, { target: { value: "existing post" } });
@@ -93,4 +93,52 @@ it.each([
   await screen.findByText(feedback);
   expect(field.value).toBe("existing post");
   expect(document.activeElement).toBe(field);
+});
+
+describe("iPhone's native Paste command", () => {
+  const descriptors = ["queryCommandEnabled", "execCommand"]
+    .map(name => [name, Object.getOwnPropertyDescriptor(document, name)]);
+
+  beforeEach(() => {
+    jest.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone) AppleWebKit/605.1.15");
+    document.queryCommandEnabled = jest.fn(command => command === "paste");
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    descriptors.forEach(([name, descriptor]) => {
+      if (descriptor) Object.defineProperty(document, name, descriptor);
+      else delete document[name];
+    });
+  });
+
+  it("accepts a URL-only native paste into the focused field without requesting clipboard access twice", () => {
+    const readText = jest.fn();
+    const field = renderWithClipboard(readText);
+    const link = "https://www.instagram.com/p/example/";
+    document.execCommand = jest.fn(() => {
+      expect(document.activeElement).toBe(field);
+      fireEvent.paste(field, { clipboardData: { getData(type) {
+        if (type === "text/plain") throw new Error("Only the URL representation is available");
+        return type === "text/uri-list" ? link : "";
+      } } });
+      return true;
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Paste the link" }));
+    expect(document.execCommand).toHaveBeenCalledWith("paste");
+    expect(readText).not.toHaveBeenCalled();
+    expect(field.value).toBe(link);
+  });
+
+  it("leaves the field ready for manual paste when the user dismisses the menu", () => {
+    const readText = jest.fn();
+    const field = renderWithClipboard(readText);
+    fireEvent.change(field, { target: { value: "existing text" } });
+    document.execCommand = jest.fn(() => false);
+    fireEvent.click(screen.getByRole("button", { name: "Paste the link" }));
+    expect(readText).not.toHaveBeenCalled();
+    expect(field.value).toBe("existing text");
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("status").textContent).toMatch(/touch and hold/i);
+  });
 });

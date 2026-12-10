@@ -1,4 +1,8 @@
-.app-shell:has(.dl-page) { background: #f4f3f8; }
+.app-shell:has(.dl-page) {
+  --dl-panel: #f4f3f8;
+  --dl-canvas: #fff;
+  background: var(--dl-panel);
+}
 .dl-page {
   --dl-paper: #fff;
   --dl-ink: #191921;
@@ -117,13 +121,31 @@
   .dl-page { padding-left: 16px; padding-right: 16px; }
   .dl-source-links { width: 100%; margin-left: 0; }
 }
+@media (min-width: 768px) {
+  .app-shell:has(.dl-page) { background: var(--dl-canvas); }
+  .dl-page {
+    box-sizing: border-box;
+    max-width: 660px;
+    margin: clamp(40px, 5vw, 72px) auto 0;
+    padding: 36px;
+    background: var(--dl-panel);
+    border: 1px solid var(--dl-line);
+    border-radius: 24px;
+    box-shadow: 0 6px 24px rgba(24, 28, 42, .05);
+  }
+  .dl-page h1 { font-size: 38px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .dl-toolbar button:hover, .dl-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .dl-file-row[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--dl-selected) 45%, var(--dl-paper)); }
+}
 @media (prefers-color-scheme: dark) {
-  .app-shell:has(.dl-page) { background: #1b1b20; }
+  .app-shell:has(.dl-page) { --dl-panel: #1b1b20; --dl-canvas: #111114; }
   .app-shell:has(.dl-page) .app-topbar { background: #222228; border-color: #42424a; }
   .app-shell:has(.dl-page) .app-topbar a { color: #e7e9f3; }
   .dl-page {
     color-scheme: dark;
-    background: #1b1b20;
+    background: var(--dl-panel);
     --dl-paper: #28282f;
     --dl-ink: #f7f7fa;
     --dl-muted: #bbbcc7;

@@ -1,12 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { extractShareLinks } from "../shareLinks";
-import { pasteEventText, readClipboardText } from "../clipboardText";
+import { readClipboardText, readPasteEvent } from "../clipboardText";
 import { CheckOutlined, FileImageOutlined, FileOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import { resolvePost } from "../providers";
 import { copyMediaUrl, downloadMedia } from "../mediaActions";
 import "./downloader.css";
 
 const platformNames = { douyin: "Douyin", tiktok: "TikTok", instagram: "Instagram" };
+const manualPasteHint = "Paste directly into the text box. On iPhone, touch and hold inside it, then tap Paste.";
+
+function canUseApplePasteMenu() {
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return appleMobile && typeof document.execCommand === "function" && document.queryCommandEnabled?.("paste");
+}
 
 function postId(url) {
   const post = new URL(url);
@@ -190,11 +197,11 @@ function Downloader({ location }) {
   const lastStart = useRef({ douyin: 0, tiktok: 0, instagram: 0 });
   const search = location?.search || "";
 
-  function insertPaste(field, copied, event) {
+  function insertPaste(field, copied, event, plain) {
     const { value, selectionStart, selectionEnd } = field;
     const appending = selectionStart === value.length && /\S$/.test(value) && /^\S/.test(copied);
     // Let the browser handle ordinary native paste so it stays in the undo history.
-    if (event && !appending && copied === event.clipboardData.getData("text/plain")) return;
+    if (event && !appending && copied === plain) return;
     if (event) event.preventDefault();
     const insertion = (appending ? "\n" : "") + copied.replace(/\r\n?/g, "\n");
     // Use the textarea value setter so React also observes a later native edit back to empty.
@@ -211,19 +218,25 @@ function Downloader({ location }) {
     // Give Safari an editable target while this tap still has user activation.
     field.focus();
     setError("");
-    setPasteHint("If your browser asks, tap Paste or Allow Paste.");
+    setPasteHint("If asked, tap Paste or Allow Paste. You can also paste directly into the text box.");
     try {
+      if (canUseApplePasteMenu()) {
+        // WebKit presents its own Paste command and inserts into the focused editor.
+        document.execCommand("paste");
+        if (attempt === pasteAttempt.current) setPasteHint(manualPasteHint);
+        return;
+      }
       const copied = await readClipboardText();
       if (attempt !== pasteAttempt.current) return;
       if (copied.trim()) {
         insertPaste(field, copied);
         setPasteHint("Pasted.");
       } else {
-        setPasteHint("Your clipboard has no text or link. Copy a post link and try again.");
+        setPasteHint("No text or link came through. Paste directly into the text box or copy the link again.");
       }
     } catch {
       if (attempt === pasteAttempt.current) {
-        setPasteHint("Paste directly into the text box. On iPhone, touch and hold inside it, then tap Paste.");
+        setPasteHint(manualPasteHint);
       }
     }
   }
@@ -231,10 +244,10 @@ function Downloader({ location }) {
   function pasteFromMenu(event) {
     // Safari can deliver a native paste while the button's clipboard read is pending.
     pasteAttempt.current = null;
-    setPasteHint("");
     setError("");
-    const copied = pasteEventText(event.clipboardData);
-    if (copied) insertPaste(event.currentTarget, copied, event);
+    const { text: copied, plain } = readPasteEvent(event.clipboardData);
+    setPasteHint(copied ? "" : manualPasteHint);
+    if (copied) insertPaste(event.currentTarget, copied, event, plain);
   }
 
   const resolvePage = useCallback(async (post, signal, page) => {

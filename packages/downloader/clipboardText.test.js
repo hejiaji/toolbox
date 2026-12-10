@@ -1,4 +1,4 @@
-import { pasteEventText, readClipboardText } from "./clipboardText";
+import { readPasteEvent, readClipboardText } from "./clipboardText";
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const douyin = "https://v.douyin.com/example/";
@@ -61,9 +61,10 @@ it("handles native rich paste, excludes non-web targets, and ignores unavailable
     if (type === "text/uri-list") throw new Error("Unavailable");
     return formats[type];
   } };
-  expect(pasteEventText(transfer)).toBe(instagram);
-  expect(pasteEventText({ getData: type => type === "text/uri-list" ? instagram : "" })).toBe(instagram);
-  expect(pasteEventText(null)).toBe("");
+  expect(readPasteEvent(transfer)).toEqual({ text: instagram, plain: "View the post" });
+  expect(readPasteEvent({ getData: type => type === "text/uri-list" ? instagram : "" }))
+    .toEqual({ text: instagram, plain: "" });
+  expect(readPasteEvent(null)).toEqual({ text: "", plain: "" });
 });
 
 it("uses the plain-text API on readText-only browsers and propagates a refused read without prompting again", async () => {

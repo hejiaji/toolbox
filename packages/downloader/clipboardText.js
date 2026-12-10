@@ -29,7 +29,7 @@ function chooseText(formats) {
   return plain.trim() ? plain : "";
 }
 
-export function pasteEventText(dataTransfer) {
+export function readPasteEvent(dataTransfer) {
   const formats = {};
   for (const type of TEXT_TYPES) {
     try {
@@ -38,7 +38,7 @@ export function pasteEventText(dataTransfer) {
       // Some embedded browsers expose only a subset of their advertised types.
     }
   }
-  return chooseText(formats);
+  return { text: chooseText(formats), plain: formats["text/plain"] || "" };
 }
 
 export async function readClipboardText() {
