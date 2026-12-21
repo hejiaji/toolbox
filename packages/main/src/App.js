@@ -5,8 +5,8 @@ import { initGA, trackPageView } from "./ga";
 
 const TOOL_ITEMS = [
     {
-        path: "/rogdoll",
-        href: "https://hejiaji.cn/rogdoll/",
+        path: "/whip",
+        href: "https://hejiaji.cn/whip/",
         title: "Whip NS",
         description: "Break obstacles and aim for moving exits, or race the clock to hit targets.",
         tag: "Arcade game",
