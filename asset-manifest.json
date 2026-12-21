@@ -1,42 +1,31 @@
 {
   "files": {
     "main.css": "/toolbox/static/css/main.9d2e3184.css",
-    "main.js": "/toolbox/static/js/main.390b167c.js",
-    "runtime-main.js": "/toolbox/static/js/runtime-main.b4180485.js",
+    "main.js": "/toolbox/static/js/main.faca0f79.js",
+    "runtime-main.js": "/toolbox/static/js/runtime-main.17101d1f.js",
     "static/css/974.92a466be.chunk.css": "/toolbox/static/css/974.92a466be.chunk.css",
     "static/js/974.7c6d44c1.chunk.js": "/toolbox/static/js/974.7c6d44c1.chunk.js",
-    "static/css/301.f08573a8.chunk.css": "/toolbox/static/css/301.f08573a8.chunk.css",
-    "static/js/301.7f44fbe3.chunk.js": "/toolbox/static/js/301.7f44fbe3.chunk.js",
     "static/js/142.c054623f.chunk.js": "/toolbox/static/js/142.c054623f.chunk.js",
     "static/css/956.2211ed4d.css": "/toolbox/static/css/956.2211ed4d.css",
     "static/js/956.1f2ce697.js": "/toolbox/static/js/956.1f2ce697.js",
-    "static/media/players.png": "/toolbox/static/media/players.5a3ee446.png",
-    "static/media/rooftop.jpg": "/toolbox/static/media/rooftop.3a977d2c.jpg",
-    "static/media/fair.jpg": "/toolbox/static/media/fair.9abad559.jpg",
-    "static/media/LilitaOne-Regular.ttf": "/toolbox/static/media/LilitaOne-Regular.f5b641c4.ttf",
     "static/media/tree.png": "/toolbox/static/media/tree.74ae593e.png",
-    "static/media/launcher.svg": "/toolbox/static/media/launcher.62f458f8.svg",
     "index.html": "/toolbox/index.html",
-    "static/media/target.svg": "/toolbox/static/media/target.e087b5e7.svg",
-    "static/media/flag.svg": "/toolbox/static/media/flag.c7463c00.svg",
     "static/media/awesome.proto": "/toolbox/static/media/awesome.95f84d23.proto",
     "static/media/javascript,__webpack_public_path__ = __webpack_base_uri__ = htmlWebpackPluginPublicPath;": "/toolbox/static/media/javascript,__webpack_public_path__ = __webpack_base_uri__ = htmlWebpackPluginPublicPath;.1aea40e0.bin",
     "main.9d2e3184.css.map": "/toolbox/static/css/main.9d2e3184.css.map",
-    "main.390b167c.js.map": "/toolbox/static/js/main.390b167c.js.map",
-    "runtime-main.b4180485.js.map": "/toolbox/static/js/runtime-main.b4180485.js.map",
+    "main.faca0f79.js.map": "/toolbox/static/js/main.faca0f79.js.map",
+    "runtime-main.17101d1f.js.map": "/toolbox/static/js/runtime-main.17101d1f.js.map",
     "974.92a466be.chunk.css.map": "/toolbox/static/css/974.92a466be.chunk.css.map",
     "974.7c6d44c1.chunk.js.map": "/toolbox/static/js/974.7c6d44c1.chunk.js.map",
-    "301.f08573a8.chunk.css.map": "/toolbox/static/css/301.f08573a8.chunk.css.map",
-    "301.7f44fbe3.chunk.js.map": "/toolbox/static/js/301.7f44fbe3.chunk.js.map",
     "142.c054623f.chunk.js.map": "/toolbox/static/js/142.c054623f.chunk.js.map",
     "956.2211ed4d.css.map": "/toolbox/static/css/956.2211ed4d.css.map",
     "956.1f2ce697.js.map": "/toolbox/static/js/956.1f2ce697.js.map"
   },
   "entrypoints": [
-    "static/js/runtime-main.b4180485.js",
+    "static/js/runtime-main.17101d1f.js",
     "static/css/956.2211ed4d.css",
     "static/js/956.1f2ce697.js",
     "static/css/main.9d2e3184.css",
-    "static/js/main.390b167c.js"
+    "static/js/main.faca0f79.js"
   ]
 }
