@@ -5,6 +5,14 @@ import { initGA, trackPageView } from "./ga";
 
 const TOOL_ITEMS = [
     {
+        path: "/trip",
+        title: "J旅游",
+        description: "查找澳大利亚和新西兰的目的地、自驾路线和出行攻略。",
+        tag: "旅行指南",
+        accent: "#087e82",
+        emoji: "🏝️",
+    },
+    {
         path: "/game-analysis/entry",
         title: "狼人杀 · 记录",
         description: "记录每局游戏结果，管理玩家名单与历史数据。",
@@ -224,7 +232,8 @@ const AppLayout = () => {
 
     useDocumentMeta(location.pathname);
     const isNightfall = /^\/game-analysis\/(entry|analytics)\/?$/.test(location.pathname);
-    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall;
+    const isTrip = /^\/trip(?:\/|$)/.test(location.pathname);
+    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall && !isTrip;
     const showIndex = location.pathname === "/";
     const isVideo = location.pathname.startsWith("/video");
 
@@ -236,7 +245,7 @@ const AppLayout = () => {
                     <Link to="/" className="app-topbar__link">All tools</Link>
                 </header>
             ) : null}
-            <main className="app-main" style={isVideo || isNightfall ? { padding: 0 } : {}}>
+            <main className="app-main" style={isVideo || isNightfall || isTrip ? { padding: 0 } : {}}>
                 {showIndex ? <ToolIndex /> : null}
                 <Routes />
             </main>

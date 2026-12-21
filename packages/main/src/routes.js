@@ -12,9 +12,16 @@ import { SyncInput } from "@toolbox/sync-input";
 import { VideoLibrary } from "@toolbox/video";
 import { DataEntry, Analytics } from "@toolbox/game-analysis";
 
+const Trip = React.lazy(() => import("./trip/Trip"));
+
 export const Routes = () => {
     return (
         <Switch>
+            <Route path="/trip">
+                <React.Suspense fallback={<div role="status">正在打开旅行指南…</div>}>
+                    <Trip />
+                </React.Suspense>
+            </Route>
             <Route path="/who-goes-first" exact component={WhoGoesFirst} />
             <Route path="/annual-report" exact component={AnnualReport}  />
             <Route path="/sharding" exact component={ShardingHelper}  />
