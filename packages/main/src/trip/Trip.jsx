@@ -141,7 +141,7 @@ export default function Trip() {
     const [, , view = "", slug] = location.pathname.split("/");
     const guide = view === "read" && byId[slug];
     const [search, setSearch] = useState(false);
-    const [selected, setSelected] = useState("");
+    const [selected, setSelected] = useState("AU");
     const [slide, setSlide] = useState(0);
     const [saved, setSaved] = useState(() => {
         try { return JSON.parse(localStorage.getItem(storage) || "[]").filter(id => byId[id]); }
