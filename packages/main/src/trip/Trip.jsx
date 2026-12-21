@@ -148,10 +148,12 @@ export default function Trip() {
         catch { return []; }
     });
     const previous = useRef(null);
+    const mapView = useRef(null);
     useEffect(() => {
+        if (view !== "read") mapView.current = null;
         setSearch(false);
         window.scrollTo(0,0);
-    }, [location.pathname]);
+    }, [location.pathname, view]);
     const actions = {
         saved,
         toggle(id) {
@@ -170,7 +172,7 @@ export default function Trip() {
         <Header view={view} onSearch={() => setSearch(true)} count={saved.length} overlay={!view}/>
         {guide ? <Reader guide={guide} saved={saved.includes(slug)} onSave={() => actions.toggle(slug)}
             onOpen={actions.open} onClose={() => previous.current ? history.goBack() : history.push("/trip")}/> :
-            view === "map" ? <Atlas actions={actions}/> :
+            view === "map" ? <Atlas actions={actions} mapView={mapView}/> :
             view === "routes" ? <RoadTrips actions={actions}/> :
             view ? <Library key={view} view={view} actions={actions}/> :
             <Discover actions={actions} selected={selected} setSelected={setSelected} slide={slide} setSlide={setSlide}/>}
