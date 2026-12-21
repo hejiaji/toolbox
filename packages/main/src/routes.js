@@ -13,10 +13,16 @@ import { VideoLibrary } from "@toolbox/video";
 import { DataEntry, Analytics } from "@toolbox/game-analysis";
 
 const Trip = React.lazy(() => import("./trip/Trip"));
+const Rogdoll = React.lazy(() => import("./rogdoll/Rogdoll"));
 
 export const Routes = () => {
     return (
         <Switch>
+            <Route path="/rogdoll" exact>
+                <React.Suspense fallback={<div role="status">Opening Whip NS…</div>}>
+                    <Rogdoll />
+                </React.Suspense>
+            </Route>
             <Route path="/trip">
                 <React.Suspense fallback={<div role="status">正在打开旅行指南…</div>}>
                     <Trip />

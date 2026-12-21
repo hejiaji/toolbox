@@ -5,6 +5,14 @@ import { initGA, trackPageView } from "./ga";
 
 const TOOL_ITEMS = [
     {
+        path: "/rogdoll",
+        title: "Whip NS",
+        description: "Break obstacles and aim for moving exits, or race the clock to hit targets.",
+        tag: "Arcade game",
+        accent: "#f67520",
+        emoji: "⚡",
+    },
+    {
         path: "/trip",
         title: "J旅游",
         description: "查找澳大利亚和新西兰的目的地、自驾路线和出行攻略。",
@@ -233,7 +241,8 @@ const AppLayout = () => {
     useDocumentMeta(location.pathname);
     const isNightfall = /^\/game-analysis\/(entry|analytics)\/?$/.test(location.pathname);
     const isTrip = /^\/trip(?:\/|$)/.test(location.pathname);
-    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall && !isTrip;
+    const isRogdoll = /^\/rogdoll\/?$/.test(location.pathname);
+    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall && !isTrip && !isRogdoll;
     const showIndex = location.pathname === "/";
     const isVideo = location.pathname.startsWith("/video");
 
@@ -245,7 +254,7 @@ const AppLayout = () => {
                     <Link to="/" className="app-topbar__link">All tools</Link>
                 </header>
             ) : null}
-            <main className="app-main" style={isVideo || isNightfall || isTrip ? { padding: 0 } : {}}>
+            <main className="app-main" style={isVideo || isNightfall || isTrip || isRogdoll ? { padding: 0 } : {}}>
                 {showIndex ? <ToolIndex /> : null}
                 <Routes />
             </main>
