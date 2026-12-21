@@ -1,8 +1,12 @@
 .trip.tr-view-routes { --accent: #bd4728; --paper: #fcf9f1; --line: #e2dace; --ink: #262c24; --muted: #776c5c; --sun: #e58b39; }
 .tr-road { padding: 32px 0 64px; }
 .road-filters, .road-meta, .road-actions, .road-heading, .road-bookmark, .road-leg, .road-support, .road-support button { display: flex; align-items: center; }
-.road-filters { gap: 14px; padding-bottom: 23px; border-bottom: 1px solid var(--line); }
+.road-filters { flex-wrap: wrap; gap: 16px 14px; padding-bottom: 21px; border-bottom: 1px solid var(--line); }
 .road-filters .tr-country { background: #f2ecdf; margin-right: 7px; }
+.road-regions { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 8px; order: 2; }
+.road-regions button { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line); font-size: 14px; line-height: 21px; white-space: nowrap; }
+.road-regions button:hover { border-color: var(--accent); color: var(--accent); }
+.road-regions button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: #fbece3; font-weight: 600; }
 .road-options, .road-filter, .road-browse, .road-origin { display: flex; align-items: center; }
 .road-options { gap: 14px; }
 .road-filter { position: relative; min-width: 0; margin: 0; }
@@ -79,7 +83,9 @@
     .road-meta { font-size: 13px; }
 }
 @media(max-width: 880px) {
-    .road-filters { flex-wrap: wrap; gap: 13px 10px; padding-bottom: 18px; }
+    .road-filters { gap: 13px 10px; padding-bottom: 18px; }
+    .road-regions { gap: 7px; }
+    .road-regions button { padding-inline: 10px; font-size: 13px; }
     .road-browse, .road-count { font-size: 13px; gap: 5px; }
     .road-filters .tr-country button { padding-inline: 11px; }
     .road-options { flex-basis: 100%; order: 1; gap: 10px; }

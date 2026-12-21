@@ -91,6 +91,7 @@ function Chapters({ sections, targets }) {
     const nav = useRef(null);
     useEffect(() => {
         function update() {
+            if (!nav.current) return;
             const offset = parseFloat(getComputedStyle(nav.current).getPropertyValue("--chapter-offset"));
             let index = 0;
             targets.current.forEach((heading, i) => {
@@ -199,10 +200,7 @@ function Article({ guide, saved, onSave, onClose, onOpen }) {
                     <span className="reader-place">{guide.en}</span>
                     <h1>{article ? article.title : guide.title}</h1>
                     <p>{guide.summary}</p>
-                    <div className="reader-meta">
-                        {source}
-                        {article && article.updated && <time dateTime={article.updated}>更新于 {article.updated}</time>}
-                    </div>
+                    {article && article.updated && <time className="reader-meta" dateTime={article.updated}>更新于 {article.updated}</time>}
                 </div>
                 {cover && <img src={`${base}/photos/${guide.cover}`} alt={guide.title} />}
             </header>
@@ -223,7 +221,7 @@ function Article({ guide, saved, onSave, onClose, onOpen }) {
                                 <SectionBody blocks={section.blocks} onOpen={onOpen} onZoom={setPhoto} />
                             </section>
                         ))}
-                        <footer>图文来源于{source}，图片署名见相应图注。
+                        <footer>
                             <button type="button" onClick={onClose}>返回攻略 →</button>
                         </footer>
                     </div>

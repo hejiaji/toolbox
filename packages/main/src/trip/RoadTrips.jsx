@@ -7,6 +7,12 @@ import "./roads.css";
 const duration = t => t.days.length === 1 ? "一日游" : t.days.length + " 天 " + (t.days.length - 1) + " 晚";
 const unique = values => [...new Set(values)];
 const countryOf = t => byId[t.guideId].country;
+const regions = {
+    NSW: "新南威尔士州", VIC: "维多利亚州", QLD: "昆士兰州", TAS: "塔斯马尼亚州",
+    SA: "南澳大利亚州", WA: "西澳大利亚州", NT: "北领地", ACT: "首都领地",
+    NI: "北岛", SI: "南岛",
+};
+const visits = (trip, code) => trip.states ? trip.states.includes(code) : byId[trip.guideId].region === regions[code];
 
 function Stamp() {
     return <svg className="road-stamp" viewBox="0 0 110 110" aria-hidden="true">
@@ -73,19 +79,22 @@ export default function RoadTrips({ actions }) {
     const linkedTrip = trips.find(t => t.id === params.get("route") || t.departure === params.get("city"));
     const requested = params.get("country") ?? (linkedTrip ? countryOf(linkedTrip) : "AU");
     const selected = ["AU", "NZ"].includes(requested) ? requested : "";
-    const pool = trips.filter(t => !selected || countryOf(t) === selected);
+    const countryTrips = trips.filter(t => !selected || countryOf(t) === selected);
+    const regionCodes = Object.keys(regions).filter(code => countryTrips.some(t => visits(t, code)));
+    const state = regionCodes.find(code => code === params.get("state")) || "";
+    const pool = state ? countryTrips.filter(t => visits(t, state)) : countryTrips;
     const lengths = unique(pool.map(t => t.days.length)).sort((a,b) => a - b);
     const cities = unique(pool.map(t => t.departure)).sort((a,b) => a.localeCompare(b, "zh-CN"));
     const days = lengths.find(n => String(n) === params.get("days")) || "";
     const city = cities.find(c => c === params.get("city")) || "";
     const results = pool.filter(t => (!days || t.days.length === days) && (!city || t.departure === city));
     const current = results.find(t => t.id === params.get("route")) || results[0];
-    const filtered = (params.has("country") && selected) || days || city;
+    const filtered = (params.has("country") && selected) || state || days || city;
     const directory = params.get("view") === "list" || !current || (filtered && !params.has("route"));
 
     function change(next, push = false) {
         const query = new URLSearchParams();
-        Object.entries({ country: selected, days, city, ...next }).forEach(([key,value]) => {
+        Object.entries({ country: selected, state, days, city, ...next }).forEach(([key,value]) => {
             if (key === "country") query.set(key, value || "all");
             else if (value) query.set(key, value);
         });
@@ -95,17 +104,17 @@ export default function RoadTrips({ actions }) {
         window.scrollTo(0, 0);
     }
 
-    function changeCountry(value) {
-        const available = trips.filter(t => !value || countryOf(t) === value);
-        change({ view: "list", country: value,
-            days: available.some(t => t.days.length === days) ? days : "",
-            city: available.some(t => t.departure === city) ? city : "" });
+    function changeArea(nextCountry, nextState) {
+        const available = trips.filter(t => (!nextCountry || countryOf(t) === nextCountry) && (!nextState || visits(t, nextState)));
+        const nextCity = available.some(t => t.departure === city) ? city : "";
+        const keepDays = available.some(t => t.days.length === days && (!nextCity || t.departure === nextCity));
+        change({ view: "list", country: nextCountry, state: nextState, city: nextCity, days: keepDays ? days : "" });
     }
 
-    const reset = () => change({ view: "list", country: "", days: "", city: "" });
+    const reset = () => change({ view: "list", country: "", state: "", days: "", city: "" });
     return <div className="tr-wrap tr-road">
         <div className="road-filters">
-            <Country value={selected} set={changeCountry}/>
+            <Country value={selected} set={value => changeArea(value, "")}/>
             <div className="road-options">
                 <Filter label="行程天数" icon="day" value={days} set={value => change({ view: "list", days: value })}>
                     {lengths.map(n => <option key={n} value={n}>{n + " 天"}</option>)}
@@ -119,6 +128,12 @@ export default function RoadTrips({ actions }) {
                 <Icon name="grid" size={17}/>浏览 {results.length} 条路线
             </button>}
             {directory && <span className="road-count" role="status">共 {results.length} 条路线</span>}
+            <div className="road-regions" role="group" aria-label={selected === "AU" ? "选择州或领地" : "选择地区"}>
+                {["", ...regionCodes].map(code => <button key={code} aria-pressed={state === code}
+                    onClick={() => changeArea(selected, code)}>
+                    {regions[code] || "全部地区"}
+                </button>)}
+            </div>
         </div>
         {directory ? <section className="road-catalog" aria-label="路线目录">
             {results.map(t => <button key={t.id} className="road-card" onClick={() => change({ route: t.id }, true)}>

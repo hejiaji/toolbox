@@ -1,4 +1,5 @@
 // Each itinerary points to the full guide used by the reader and bookmarks.
+// Cross-border trips list all states and territories visited. Other trips use the guide's region.
 // Day entries contain a leg title, local photo filename and travel notes.
 const itineraries = [
     {
@@ -57,6 +58,7 @@ const itineraries = [
     },
     {
         id: "sydney-melbourne", guideId: "sydney-melbourne",
+        states: ["NSW", "VIC"],
         name: "悉尼到墨尔本 · 海岸线", en: "Sydney to Melbourne via Wilsons Promontory",
         departure: "悉尼", cover: "road69307_10.jpg",
         intro: "从新州南岸的白沙滩和生蚝小镇一路开到维州，留一天在威尔逊岬登山看海。",
@@ -104,6 +106,7 @@ const itineraries = [
     },
     {
         id: "melbourne-adelaide", guideId: "adelaide",
+        states: ["VIC", "SA"],
         name: "墨尔本到阿德莱德", en: "Melbourne to Adelaide",
         departure: "墨尔本", cover: "adelaide_70.jpg",
         intro: "从维州西南海岸进入南澳，在甘比尔山看下沉花园和火山湖，最后开往阿德莱德。",
@@ -372,6 +375,7 @@ const itineraries = [
     },
     {
         id: "sydney-melbourne-phillip-island", guideId: "sydney-melbourne",
+        states: ["NSW", "VIC"],
         name: "悉尼到墨尔本 · 企鹅岛延伸线", en: "Sydney to Melbourne via Phillip Island",
         departure: "悉尼", cover: "phillip-island_12.jpg",
         intro: "从杰维斯湾沿海开往威尔逊岬，再多留一晚看菲利普岛的小企鹅，次日回到墨尔本。",
@@ -386,6 +390,7 @@ const itineraries = [
     },
     {
         id: "sydney-melbourne-coast-4d", guideId: "sydney-melbourne",
+        states: ["NSW", "VIC"],
         name: "悉尼到墨尔本 · 海滨小镇", en: "Sydney to Melbourne Coast",
         departure: "悉尼", cover: "road69309_15.jpg",
         intro: "在杰维斯湾、梅林布拉和湖口镇各住一晚，第四天从湖区直接进墨尔本。",
@@ -398,6 +403,7 @@ const itineraries = [
     },
     {
         id: "sydney-melbourne-inland", guideId: "sydney-melbourne",
+        states: ["NSW", "ACT", "VIC"],
         name: "悉尼到墨尔本 · 内陆线", en: "Sydney to Melbourne via Canberra",
         departure: "悉尼", cover: "canberra_15.jpg",
         intro: "沿内陆走约一千公里，把首都的博物馆和历史小镇奥尔伯里安排在两个落脚点。",
@@ -409,6 +415,7 @@ const itineraries = [
     },
     {
         id: "sydney-melbourne-canberra-coast", guideId: "sydney-melbourne",
+        states: ["NSW", "ACT", "VIC"],
         name: "悉尼到墨尔本 · 首都与海岸", en: "Canberra and the South Coast",
         departure: "悉尼", cover: "canberra_6.jpg",
         intro: "在杰维斯湾转向内陆，留一晚看首都的湖光和日落，再经贝特曼斯湾回到海边。",
@@ -441,6 +448,7 @@ const itineraries = [
     },
     {
         id: "sydney-canberra", guideId: "canberra",
+        states: ["NSW", "ACT"],
         name: "堪培拉湖畔与国会山", en: "Canberra Weekend",
         departure: "悉尼", cover: "canberra_0.jpg",
         intro: "从悉尼开约三小时到首都，先逛格里芬湖和纪念馆，隔天沿国会区参观美术馆和议会大厦。",
@@ -747,6 +755,7 @@ const itineraries = [
     },
     {
         id: "batemans-canberra", guideId: "batemans-bay",
+        states: ["ACT", "NSW"],
         name: "堪培拉至贝特曼斯湾与纳鲁马", en: "Batemans Bay & Narooma",
         departure: "堪培拉", cover: "road69310_12.jpg",
         intro: "从堪培拉翻山到海边，尝克莱德河口的生蚝，再沿海岸南下看海豹。",
@@ -768,6 +777,7 @@ const itineraries = [
     },
     {
         id: "sapphire-coast-eden", guideId: "merimbula",
+        states: ["NSW", "ACT"],
         name: "蓝宝石海岸观鲸环线", en: "Merimbula & Eden",
         departure: "悉尼", cover: "road69312_15.jpg",
         intro: "沿海岸南下，在梅林布拉和伊登之间看鲸、逛码头，再经堪培拉走内陆回悉尼。",
@@ -779,6 +789,7 @@ const itineraries = [
     },
     {
         id: "sapphire-coast-jervis", guideId: "merimbula",
+        states: ["NSW", "ACT"],
         name: "杰维斯湾与蓝宝石海岸", en: "Jervis Bay & Sapphire Coast",
         departure: "悉尼", cover: "road69312_10.jpg",
         intro: "去程分两天沿海南下，把白沙滩和滨湖小镇串起来，回程经堪培拉。",
