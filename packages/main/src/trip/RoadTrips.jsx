@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useLocation, useHistory } from "react-router-dom";
+import { Slider } from "antd";
 import { Country, Icon, byId, photo, country } from "./common";
 import trips from "./itineraries";
 import "./roads.css";
@@ -71,6 +72,34 @@ function Filter({ label, icon, value, set, children }) {
     </label>;
 }
 
+// A single number in a saved link still means an exact duration.
+function dayRange(value, min, max) {
+    const match = /^([1-9]\d*)(?:-([1-9]\d*))?$/.exec(value);
+    if (!match) return [min, max];
+    const from = Math.max(min, Number(match[1]));
+    const to = Math.min(max, Number(match[2] || match[1]));
+    return from <= to ? [from, to] : [min, max];
+}
+
+function dayParam([from, to], min, max) {
+    if (from === min && to === max) return "";
+    return from === to ? String(from) : from + "-" + to;
+}
+
+function DayFilter({ min, max, range, set }) {
+    const [from, to] = range;
+    const active = from !== min || to !== max;
+    const text = (from === to ? from : from + "–" + to) + " 天";
+    return <div className="road-range" role="group" aria-label="行程天数">
+        <span><Icon name="day" size={17}/>行程天数</span>
+        {min < max && <Slider range min={min} max={max} value={range} onChange={set}
+            ariaLabelGroupForHandles={["最少天数", "最多天数"]} tipFormatter={n => n + " 天"}/>}
+        {active ? <button aria-label="清除行程天数" onClick={() => set([min, max])}>
+            {text}<Icon name="close" size={13}/>
+        </button> : <span>{text}</span>}
+    </div>;
+}
+
 export default function RoadTrips({ actions }) {
     const location = useLocation();
     const history = useHistory();
@@ -83,11 +112,15 @@ export default function RoadTrips({ actions }) {
     const regionCodes = Object.keys(regions).filter(code => countryTrips.some(t => visits(t, code)));
     const state = regionCodes.find(code => code === params.get("state")) || "";
     const pool = state ? countryTrips.filter(t => visits(t, state)) : countryTrips;
-    const lengths = unique(pool.map(t => t.days.length)).sort((a,b) => a - b);
+    const lengths = pool.map(t => t.days.length);
+    const min = Math.min(...lengths), max = Math.max(...lengths);
     const cities = unique(pool.map(t => t.departure)).sort((a,b) => a.localeCompare(b, "zh-CN"));
-    const days = lengths.find(n => String(n) === params.get("days")) || "";
+    const range = dayRange(params.get("days"), min, max);
+    const [from, to] = range;
+    const inRange = t => from <= t.days.length && t.days.length <= to;
+    const days = dayParam(range, min, max);
     const city = cities.find(c => c === params.get("city")) || "";
-    const results = pool.filter(t => (!days || t.days.length === days) && (!city || t.departure === city));
+    const results = pool.filter(t => inRange(t) && (!city || t.departure === city));
     const current = results.find(t => t.id === params.get("route")) || results[0];
     const filtered = (params.has("country") && selected) || state || days || city;
     const directory = params.get("view") === "list" || !current || (filtered && !params.has("route"));
@@ -107,7 +140,7 @@ export default function RoadTrips({ actions }) {
     function changeArea(nextCountry, nextState) {
         const available = trips.filter(t => (!nextCountry || countryOf(t) === nextCountry) && (!nextState || visits(t, nextState)));
         const nextCity = available.some(t => t.departure === city) ? city : "";
-        const keepDays = available.some(t => t.days.length === days && (!nextCity || t.departure === nextCity));
+        const keepDays = available.some(t => inRange(t) && (!nextCity || t.departure === nextCity));
         change({ view: "list", country: nextCountry, state: nextState, city: nextCity, days: keepDays ? days : "" });
     }
 
@@ -116,9 +149,8 @@ export default function RoadTrips({ actions }) {
         <div className="road-filters">
             <Country value={selected} set={value => changeArea(value, "")}/>
             <div className="road-options">
-                <Filter label="行程天数" icon="day" value={days} set={value => change({ view: "list", days: value })}>
-                    {lengths.map(n => <option key={n} value={n}>{n + " 天"}</option>)}
-                </Filter>
+                <DayFilter min={min} max={max} range={range}
+                    set={value => change({ view: "list", days: dayParam(value, min, max) })}/>
                 <Filter label="出发城市" icon="pin" value={city} set={value => change({ view: "list", city: value })}>
                     {cities.map(c => <option key={c}>{c}</option>)}
                 </Filter>
