@@ -1,0 +1,125 @@
+import React, { useLayoutEffect, useRef } from 'react';
+import { characters } from './characters/character.js';
+import { outfits } from './characters/outfits.js';
+import { alphabet, worlds, cleared, unlocked } from './lessons';
+import { Icon, Avatar, Picture } from './Artwork';
+import { place, range, outfit, starsLabel } from './labels';
+import { useOfflineLabel } from './offline';
+
+function Players({ state, t, onSelect, onOutfits }) {
+    return <>
+        <div className="players">
+            {characters.map(({ label }, i) => (
+                <button key={label} className={`tile ${i ? 'pair' : 'find'}`} data-player={i}
+                    aria-pressed={state.active === i} onClick={() => onSelect('player', i)}>
+                    <Avatar index={i} /> {label} <small><Icon name="star" /> {state.players[i].stars}</small>
+                </button>
+            ))}
+        </div>
+        <button className="pill" data-action="outfits" onClick={onOutfits}>
+            {t('Change outfits', '换装')} <Icon name="arrow" />
+        </button>
+    </>;
+}
+
+function Wardrobe({ player, t, onSelect }) {
+    return <div className="grid outfits">
+        {outfits.map(({ name, cloth, trim }, i) => {
+            const open = !i || cleared(player, i - 1);
+            return <button key={name} data-outfit={i} disabled={!open} aria-pressed={player.outfit === i}
+                onClick={() => onSelect('outfit', i)}>
+                <svg viewBox="0 0 96 80" aria-hidden="true">
+                    <path d="M30 4Q48 23 66 4L92 19 82 42 72 36V75H24V36L14 42 4 19Z"
+                        stroke="#243653" strokeLinejoin="round" strokeWidth="5" fill={cloth || '#aab5c9'} />
+                    <path d="M29 8Q48 32 67 8M27 64H69" strokeWidth="6" stroke={trim || '#fff'} fill="none" />
+                </svg>
+                {outfit(i, t)}
+                {!open && <small><Icon name="lock" /> {place(i - 1, t)}</small>}
+            </button>;
+        })}
+    </div>;
+}
+
+function WorldMap({ player, t, onSelect }) {
+    return <>
+        <div className="grid worlds">
+            {worlds.map(({ name }, i) => {
+                const open = unlocked(player, i);
+                return <button key={name} data-world={i} disabled={!open} aria-pressed={player.world === i}
+                    onClick={() => onSelect('world', i)}>
+                    <div style={{ backgroundImage: `url(${name.toLowerCase()}.svg)` }}>
+                        {cleared(player, i) ? <Icon name="star" /> : !open && <Icon name="lock" />}
+                    </div>
+                    {place(i, t)}<small>{range(i)}</small>
+                </button>;
+            })}
+        </div>
+        <p>{t('Finish one activity to open the next world.', '完成一个游戏，就能解锁下一站。')}</p>
+    </>;
+}
+
+function Progress({ player, t, saved }) {
+    const offline = useOfflineLabel(t);
+    const hits = Object.values(player.letters).reduce((n, letter) => n + letter.hits, 0);
+    return <>
+        <div className="stickers">
+            {worlds.map(({ sticker }, i) => (
+                <div key={sticker} className={cleared(player, i) ? '' : 'empty'}>
+                    <Picture letter={sticker} />{place(i, t)}
+                </div>
+            ))}
+        </div>
+        <p><Icon name="star" /> {starsLabel(player, t)} · {t(`${hits} right on the first try`, `一次答对 ${hits} 题`)}</p>
+        <div className="alphabet">
+            {[...alphabet].map(letter => {
+                const stats = player.letters[letter];
+                return <span key={letter} className={!stats ? '' : stats.run >= 2 ? 'known' : 'learning'}>{letter}</span>;
+            })}
+        </div>
+        <p className="legend">
+            <b className="learning" />{t('Practising', '练习中')} <b className="known" />{t('Two in a row', '连续答对两次')}
+        </p>
+        <small>
+            {saved ? t('Saved on this device', '已保存在本机') : t('Storage unavailable · This session only', '无法保存进度')}
+            {' · '}<span id="offline">{offline}</span>
+        </small>
+    </>;
+}
+
+export function Sheets({ sheet, state, saved, t, onSelect, onClose, onOutfits }) {
+    const dialog = useRef(null);
+    useLayoutEffect(() => {
+        if (!sheet) return;
+        const box = dialog.current;
+        box.showModal();
+        return () => box.close();
+    }, [sheet]);
+
+    if (!sheet) return null;
+    const player = state.players[state.active];
+    const name = characters[state.active].label;
+    const titles = {
+        players: t('Who’s playing?', '谁来玩？'),
+        outfits: t('Choose an outfit', '选择服装'),
+        map: t('Choose a world', '选择车站'),
+        progress: t(`${name}’s progress`, `${name} 的学习进度`),
+    };
+
+    function backdrop(event) {
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom) onClose();
+    }
+
+    return <dialog id="sheet" ref={dialog} aria-labelledby="heading" onCancel={onClose} onClick={backdrop}>
+        <button className="close-button pill round" data-action="close" aria-label={t('Close', '关闭')} onClick={onClose}>
+            <Icon name="close" />
+        </button>
+        <h2 id="heading">{titles[sheet]}</h2>
+        {sheet === 'players' && <Players state={state} t={t} onSelect={onSelect} onOutfits={onOutfits} />}
+        {sheet === 'outfits' && <Wardrobe player={player} t={t} onSelect={onSelect} />}
+        {sheet === 'map' && <WorldMap player={player} t={t} onSelect={onSelect} />}
+        {sheet === 'progress' && <Progress player={player} t={t} saved={saved} />}
+    </dialog>;
+}

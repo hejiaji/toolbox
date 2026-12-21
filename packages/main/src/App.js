@@ -14,6 +14,15 @@ const TOOL_ITEMS = [
         emoji: "⚡",
     },
     {
+        path: "/academy",
+        href: process.env.NODE_ENV === "development" ? `${process.env.PUBLIC_URL}/academy/` : "/academy/",
+        title: "NS Academy",
+        description: "Ride the ABC Express with Silas and Nolan. Learn letters and words in English and Mandarin.",
+        tag: "Learning game",
+        accent: "#0284c7",
+        emoji: "🚂",
+    },
+    {
         path: "/trip",
         title: "J旅游",
         description: "查找澳大利亚和新西兰的目的地、自驾路线和出行攻略。",

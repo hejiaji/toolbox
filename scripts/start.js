@@ -16,6 +16,7 @@ require('../config/env');
 
 
 const fs = require('fs');
+const path = require('path');
 const chalk = require('react-dev-utils/chalk');
 const webpack = require('webpack');
 const WebpackDevServer = require('webpack-dev-server');
@@ -121,6 +122,14 @@ checkBrowsers(paths.appPath, isInteractive)
       proxyConfig,
       urls.lanUrlForConfig
     );
+    // Academy has its own HTML, service worker and offline assets.
+    const academyDir = path.join(paths.appNodeModules, '.cache', 'academy');
+    const academy = require('../packages/academy/build.js')({ watch: true, output: academyDir });
+    compiler.hooks.watchClose.tap('Academy', () => academy.close());
+    serverConfig.static = [
+      serverConfig.static,
+      { directory: academyDir, publicPath: paths.publicUrlOrPath + 'academy/' },
+    ];
     const devServer = new WebpackDevServer({ ...serverConfig, port, host: HOST }, compiler);
     // Launch WebpackDevServer.
     devServer.startCallback(err => {
@@ -143,19 +152,9 @@ checkBrowsers(paths.appPath, isInteractive)
       openBrowser(urls.localUrlForBrowser);
     });
 
-    ['SIGINT', 'SIGTERM'].forEach(function (sig) {
-      process.on(sig, function () {
-        devServer.close();
-        process.exit();
-      });
-    });
-
+    // WebpackDevServer handles SIGINT and SIGTERM and closes both watchers.
     if (process.env.CI !== 'true') {
-      // Gracefully exit when stdin ends
-      process.stdin.on('end', function () {
-        devServer.close();
-        process.exit();
-      });
+      process.stdin.on('end', () => devServer.stopCallback(() => process.exit()));
     }
   })
   .catch(err => {
