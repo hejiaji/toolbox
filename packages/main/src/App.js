@@ -6,6 +6,7 @@ import { initGA, trackPageView } from "./ga";
 const TOOL_ITEMS = [
     {
         path: "/rogdoll",
+        href: "https://hejiaji.cn/rogdoll/",
         title: "Whip NS",
         description: "Break obstacles and aim for moving exits, or race the clock to hit targets.",
         tag: "Arcade game",
@@ -140,6 +141,12 @@ function useDocumentMeta(pathname) {
     }, [pathname]);
 }
 
+function ToolLink({ tool, children, ...props }) {
+    return tool.href
+        ? <a href={tool.href} {...props}>{children}</a>
+        : <Link to={tool.path} {...props}>{children}</Link>;
+}
+
 const ToolIndex = () => {
     const [internalOpen, setInternalOpen] = useState(false);
     const contentRef = useRef(null);
@@ -167,9 +174,9 @@ const ToolIndex = () => {
 
             <div className="tool-grid">
                 {TOOL_ITEMS.map((tool, index) => (
-                    <Link
+                    <ToolLink
                         key={tool.path}
-                        to={tool.path}
+                        tool={tool}
                         className="tool-card"
                         style={{
                             "--card-accent": tool.accent,
@@ -180,7 +187,7 @@ const ToolIndex = () => {
                         <h2 className="tool-card__title">{tool.title}</h2>
                         <p className="tool-card__desc">{tool.description}</p>
                         <div className="tool-card__cta">Open tool</div>
-                    </Link>
+                    </ToolLink>
                 ))}
             </div>
 
@@ -239,10 +246,16 @@ const AppLayout = () => {
     }, [location]);
 
     useDocumentMeta(location.pathname);
+    // Keep bookmarked hash routes working after a tool moves to its own page.
+    const redirect = TOOL_ITEMS.find(tool => tool.href && tool.path === location.pathname.replace(/\/$/, "").toLowerCase());
+    useEffect(() => {
+        if (redirect) window.location.replace(redirect.href);
+    }, [redirect]);
+    if (redirect) return <a href={redirect.href}>Open {redirect.title}</a>;
+
     const isNightfall = /^\/game-analysis\/(entry|analytics)\/?$/.test(location.pathname);
     const isTrip = /^\/trip(?:\/|$)/.test(location.pathname);
-    const isRogdoll = /^\/rogdoll\/?$/.test(location.pathname);
-    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall && !isTrip && !isRogdoll;
+    const showTopBar = location.pathname !== "/" && !location.pathname.startsWith("/video") && !isNightfall && !isTrip;
     const showIndex = location.pathname === "/";
     const isVideo = location.pathname.startsWith("/video");
 
@@ -254,7 +267,7 @@ const AppLayout = () => {
                     <Link to="/" className="app-topbar__link">All tools</Link>
                 </header>
             ) : null}
-            <main className="app-main" style={isVideo || isNightfall || isTrip || isRogdoll ? { padding: 0 } : {}}>
+            <main className="app-main" style={isVideo || isNightfall || isTrip ? { padding: 0 } : {}}>
                 {showIndex ? <ToolIndex /> : null}
                 <Routes />
             </main>
