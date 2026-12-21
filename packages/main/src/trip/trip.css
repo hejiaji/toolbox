@@ -75,8 +75,6 @@
 .tr-region { display: flex; gap: 5px; font-size: 13px; color: var(--muted); margin-top: 6px; }
 .tr-more { width: fit-content; margin: 46px auto 0; border-radius: 30px; border: 1px solid var(--line); padding: 12px 24px; gap: 12px; font-weight: 550; }
 .tr-foot { padding: 26px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.tr-foot > div { display: flex; gap: 20px; align-items: center; }
-.tr-foot > div > a { margin-left: auto; }
 .tr-library { min-height: 80vh; padding-block: 50px 80px; }
 .tr-library h1 { font-size: 36px; }
 .tr-filters { gap: 16px; margin: 24px 0 16px; }
@@ -166,7 +164,7 @@
     .tr-compact .tr-open { padding-block: 14px; }
     .tr-search-body { padding-inline: 16px; }
     .tr-search .tr-photo { width: 72px; }
-    .tr-foot > div { gap: 12px; font-size: 12px; }
+    .tr-foot > div { font-size: 12px; }
 }
 @media(prefers-reduced-motion:reduce) {
     .trip *, .trip *::after { animation: none !important; transition: none !important; }

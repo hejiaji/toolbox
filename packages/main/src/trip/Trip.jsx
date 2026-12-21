@@ -176,7 +176,7 @@ export default function Trip() {
             view === "routes" ? <RoadTrips actions={actions}/> :
             view ? <Library key={view} view={view} actions={actions}/> :
             <Discover actions={actions} selected={selected} setSelected={setSelected} slide={slide} setSlide={setSlide}/>}
-        {view !== "map" && !guide && <footer className="tr-foot"><div className="tr-wrap">J旅游<Link to="/">Toolbox ↗</Link></div></footer>}
+        {view !== "map" && !guide && <footer className="tr-foot"><div className="tr-wrap">J旅游</div></footer>}
         {search && <Search actions={actions} close={() => setSearch(false)}/>}
     </div>;
 }
