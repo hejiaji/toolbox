@@ -4,7 +4,7 @@ import { characters } from './characters/character';
 import { Confetti } from './Activities';
 import { worlds } from './lessons';
 import { play, speak, stop } from './sound';
-import { makeCourse, newRun, tally, trails } from './trail';
+import { chapterSize, makeCourse, newRun, tally, trails } from './trail';
 import { RunField } from './RunField';
 import { Treasure } from './TrailArt';
 
@@ -13,15 +13,24 @@ const background = world => ({ backgroundImage: 'url(' + worlds[world].name.toLo
 
 function LevelMap({ level, best, onSelect, onClose, t }) {
     const dialog = useRef();
+    const [chapter, setChapter] = useState(Math.floor(level / chapterSize));
+    const start = chapter * chapterSize;
     useLayoutEffect(() => { dialog.current.showModal(); }, []);
     return <dialog className="run-map" ref={dialog} aria-labelledby="levels-title" onCancel={onClose}>
         <button className="close-button pill round" aria-label={t('Close', '关闭')} onClick={onClose}>
             <Icon name="close"/>
         </button>
         <h2 id="levels-title">{t('Ragdoll Run', '布偶猫大冒险')}</h2>
+        <div className="run-chapters">
+            {[t('Trail', '探险'), t('Challenge', '挑战')].map((name, i) =>
+                <button key={i} aria-pressed={chapter === i} onClick={() => setChapter(i)}>
+                    {name} · {i * chapterSize + 1}–{(i + 1) * chapterSize}
+                </button>)}
+        </div>
         <div className="grid">
-            {trails.map(({ word, picture, world }, i) => {
-                const locked = i > 0 && best[i - 1] === undefined;
+            {trails.slice(start, start + chapterSize).map(({ word, picture, world }, index) => {
+                const i = start + index;
+                const locked = index > 0 && best[i - 1] === undefined;
                 return <button key={word} disabled={locked} aria-pressed={level === i} onClick={() => onSelect(i)}>
                     <span style={background(world)}><Picture letter={picture}/></span>
                     <b>{i + 1} · {word}</b>
@@ -30,7 +39,8 @@ function LevelMap({ level, best, onSelect, onClose, t }) {
                 </button>;
             })}
         </div>
-        <p>{t('Win a scarf at level 2 and a crown at level 12.', '第 2 关赢围巾，第 12 关赢皇冠。')}</p>
+        <p>{chapter ? t('Step on paws and land on the right letters.', '踩爪印，落到正确的字母上。') :
+            t('Win a scarf at level 2 and a crown at level 12.', '第 2 关赢围巾，第 12 关赢皇冠。')}</p>
     </dialog>;
 }
 
@@ -83,7 +93,7 @@ function Course({ state, save, together, t, book, level, select, onHome, onLangu
             }
         } else {
             record.level = level;
-            record.checkpoints[level] = { count: run.count, picked: [...run.picked] };
+            record.checkpoints[level] = { count: run.count, picked: [...run.picked], unlocked: run.unlocked };
         }
         save(next);
     }
@@ -111,17 +121,18 @@ function Course({ state, save, together, t, book, level, select, onHome, onLangu
         {won ? <>
             <Cast mood="win" reactionId={1} outfit={player.outfit} gear={player.gear} t={t}/>
             <section className="run-result" aria-live="polite">
-                <h2>{t(final ? 'All 12 levels complete!' : 'You spelled it!', final ? '全部通关啦！' : '拼对啦！')}</h2>
+                <h2>{final ? t('Challenge complete!', '挑战成功！') : t('You spelled it!', '拼对啦！')}</h2>
                 <button onClick={listen}><Picture letter={picture}/>{word}{t('', ' · ' + zh)}<Icon name="speaker"/></button>
                 <Score total={total} won/>
-                {(final || level === 1) && <p>{final ? t('Crown unlocked!', '获得皇冠！') : t('Scarf unlocked!', '获得围巾！')}</p>}
+                {level === 1 && <p>{t('Scarf unlocked!', '获得围巾！')}</p>}
+                {level === 11 && <p>{t('Crown unlocked!', '获得皇冠！')}</p>}
                 <button className="tile" onClick={() => select(final ? 0 : level + 1)}>
                     {together && <><Avatar index={1 - pilot}/>{characters[1 - pilot].label} · </>}
                     {final ? t('Play again', '再玩一次') : levelName(level + 1, t)}<Icon name="arrow"/>
                 </button>
             </section>
             <Confetti big/>
-        </> : <div className="run-goal">
+        </> : <div className={'run-goal' + (word.length >= 8 ? ' long' : '')}>
             <button className="run-word" onClick={listen} aria-label={t('Hear ', '听一听 ') + word}>
                 <Picture letter={picture}/>
                 {[...word].map((letter, i) =>

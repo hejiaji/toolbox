@@ -69,6 +69,8 @@ function Facade({ world, w, shade }) {
 
 export const Island = React.memo(function Island({ world, width: w }) {
     const [light, lip, rim, ground, shade, ink] = colors[world];
+    // Shorten the two bottom curves on narrow ledges so they never cross.
+    const foot = Math.min(70, w / 2 - 8);
     const scallops = repeat(w - 28, 39, (_, i, step) => {
         if (world === 3) return `l6 5h${step-12}l6-5`;
         if (world === 4) return `v4h${step-9}v-4h9`;
@@ -80,7 +82,7 @@ export const Island = React.memo(function Island({ world, width: w }) {
         'l5-7 5 7-5 7z', 'q4 0 5-6q1 6 6 6q-5 1-6 6q-1-5-5-6',
     ];
     return <svg aria-hidden="true" width={w} height="74" viewBox={`0 0 ${w} 74`} strokeLinejoin="round" strokeLinecap="round">
-        <path fill={shade} stroke={ink} strokeWidth="4" d={`M9 17H${w-9}l-7 28q-2 9-14 13l-26 10q-12 5-24 4H70q-15 1-24-5L26 57q-10-4-12-14Z`}/>
+        <path fill={shade} stroke={ink} strokeWidth="4" d={`M9 17H${w-9}l-7 28q-2 9-14 13l-26 10Q${w-68} 72 ${w-10-foot} 72H${foot}Q55 72 46 67L26 57q-10-4-12-14Z`}/>
         <path fill={ground} d={`M12 22H${w-12}l-7 24q-6 10-36 12L${w*.55} 63L51 58Q18 54 17 41Z`}/>
         <Facade world={world} w={w} shade={shade}/>
         <path fill={lip} stroke={rim} strokeWidth="4"
@@ -130,6 +132,59 @@ export const Spring = React.memo(function Spring() {
     </svg>;
 });
 
+const paw = <g>
+    <ellipse cx="-14" cy="-3" rx="3.5" ry="5"/><ellipse cx="14" cy="-3" rx="3.5" ry="5"/>
+    <ellipse cx="-5" cy="-10" rx="4" ry="6"/><ellipse cx="5" cy="-10" rx="4" ry="6"/>
+    <path d="M-12 9Q-10 3-4 0Q0-3 4 0Q10 3 12 9Q13 16 5 14Q0 12-5 14Q-13 16-12 9Z"/>
+</g>;
+
+export const PawSwitch = React.memo(function PawSwitch({ active }) {
+    const rim = active ? '#135647' : '#85391e';
+    return <svg aria-hidden="true" width="108" height="32" viewBox="0 0 108 32" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="21" width="104" height="9" rx="4" fill="#80516c" stroke="#422740" strokeWidth="3"/>
+        <g transform={active ? 'translate(0 7)' : undefined}>
+            <rect x="10" y="7" width="88" height={active ? 14 : 20} rx="8" fill={active ? '#15865d' : '#e5721d'} stroke={rim} strokeWidth="3"/>
+            <rect x="9" y="2" width="90" height="21" rx="10" fill={active ? '#69ed91' : '#ffce39'} stroke={rim} strokeWidth="3"/>
+            <path fill="none" stroke="#fff5bd" strokeWidth="3" d="M15 10Q17 6 23 6H33M75 6H87"/>
+            <g transform="translate(54 13) scale(.61)" fill={rim}>{paw}</g>
+            {active ? <path stroke={rim} strokeWidth="3.5" fill="none" d="M22 13L27 17L34 9M74 13L79 17L86 9"/> :
+                <path fill={rim} d="M23 9L33 13L23 17ZM85 9L75 13L85 17Z"/>}
+        </g>
+    </svg>;
+});
+
+export const PawLock = React.memo(function PawLock() {
+    return <svg aria-hidden="true" width="34" height="38" viewBox="0 0 34 38" strokeLinecap="round">
+        <path d="M8 18V13A9 9 0 1 1 26 13V18" fill="none" stroke="#572643" strokeWidth="8"/>
+        <path d="M8 18V13A9 9 0 1 1 26 13V18" fill="none" stroke="#fff2c3" strokeWidth="3"/>
+        <rect x="2" y="14" width="30" height="22" rx="6" fill="#ffcb36" stroke="#67302b" strokeWidth="3"/>
+        <path fill="#e68024" d="M4 28Q4 31 10 31H24Q30 31 30 28Q31 35 24 34H10Q3 35 4 28Z"/>
+        <path fill="none" stroke="#fff8b0" strokeWidth="2.5" d="M6 21Q6 18 10 18"/>
+        <g transform="translate(17 25) scale(.49)" fill="#79331e">{paw}</g>
+    </svg>;
+});
+
+export const Bramble = React.memo(function Bramble() {
+    return <svg aria-hidden="true" width="84" height="40" viewBox="0 0 84 40" strokeLinecap="round" strokeLinejoin="round">
+        <path fill="#ff315b" stroke="#76123f" strokeWidth="3"
+            d="M10 33L4 11Q3 6 8 8Q21 14 28 24L39 4Q42-1 45 4L56 24Q63 14 76 8Q81 6 80 11L74 33Z"/>
+        <path fill="#c30e52" d="M17 17L27 30L36 26L42 4L53 28L62 30L78 10L73 32H16Z"/>
+        <path fill="none" stroke="#ffc7bf" strokeWidth="3" d="M10 14L14 24M41 9L35 21M72 15L64 23"/>
+        <path fill="#883260" stroke="#501838" strokeWidth="3"
+            d="M3 28Q16 24 21 32Q25 24 34 29Q42 19 50 29Q59 24 63 32Q68 24 81 28Q78 38 68 38H16Q6 38 3 28Z"/>
+        <path stroke="#ed87ab" strokeWidth="3" d="M10 31L15 33M39 30H44M69 33L74 31"/>
+    </svg>;
+});
+
+export const JumpCue = React.memo(function JumpCue() {
+    return <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="20" cy="20" r="18" fill="#6739c9" stroke="#302061" strokeWidth="3"/>
+        <path d="M5 18A15 15 0 0 1 35 18Q20 25 5 18" fill="#9464fe"/>
+        <path d="M11 18L20 10L29 18" fill="none" stroke="#fff" strokeWidth="5"/>
+        <path d="M11 29L20 21L29 29" fill="none" stroke="#71fff0" strokeWidth="5"/>
+    </svg>;
+});
+
 export const FinishGate = React.memo(function FinishGate({ world, open }) {
     const [light, lip, rim] = colors[world];
     return <svg aria-hidden="true" width="138" height="157" viewBox="0 0 138 157" strokeLinecap="round" strokeLinejoin="round">
@@ -153,11 +208,7 @@ export const FinishGate = React.memo(function FinishGate({ world, open }) {
         <path fill="none" stroke="#ffc47a" strokeWidth="5" d="M14 51Q69-4 124 51"/>
         <circle cx="69" cy="31" r="28" fill="#ffce39" stroke="#883a33" strokeWidth="4"/>
         <circle cx="69" cy="30" r="22" fill="#fff2ae"/>
-        <g fill={open ? '#0d926f' : '#9c482d'} transform="translate(69 30)">
-            <ellipse cx="-14" cy="-3" rx="3.5" ry="5"/><ellipse cx="14" cy="-3" rx="3.5" ry="5"/>
-            <ellipse cx="-5" cy="-10" rx="4" ry="6"/><ellipse cx="5" cy="-10" rx="4" ry="6"/>
-            <path d="M-12 9Q-10 3-4 0Q0-3 4 0Q10 3 12 9Q13 16 5 14Q0 12-5 14Q-13 16-12 9Z"/>
-        </g>
+        <g fill={open ? '#0d926f' : '#9c482d'} transform="translate(69 30)">{paw}</g>
         <rect x="26" y="144" width="86" height="11" rx="5" fill="#ffde58" stroke="#86422f" strokeWidth="3"/>
         <path fill={light} stroke={rim} strokeWidth="4" d="M5 154V134H34V154ZM104 154V134H133V154Z"/>
     </svg>;

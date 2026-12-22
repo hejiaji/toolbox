@@ -38,6 +38,11 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('message', event => {
+    // Only a tab on the main menu requests promotion of an installed update.
+    if (event.data === 'academy:activate') {
+        event.waitUntil(self.skipWaiting());
+        return;
+    }
     if (event.data !== 'academy:check') return;
     event.waitUntil((async () => {
         try {

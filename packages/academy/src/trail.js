@@ -1,72 +1,107 @@
 import { words } from './pictures';
 import { meanings } from './prompts';
 
-// Each number is the height of one letter above the safe lower path.
-// Two trails per station. Later trails mix springs, lifts and low gravity.
+// Heights follow spelling order. Challenge lists number the letters from 1.
+// Keep the first twelve words and the order of their loot stable for saved runs.
+export const chapterSize = 12;
 export const trails = [
     ['C', [0, 95, 142]],
     ['D', [94, 0, 135]],
-    ['sun', [0, 190, 92]],
-    ['F', [90, 170, 0, 195]],
-    ['L', [0, 116, 82, 160]],
-    ['Z', [105, 175, 0, 98, 158]],
-    ['M', [120, 196, 100, 188]],
-    ['K', [0, 185, 98, 206]],
-    ['H', [125, 195, 136]],
-    ['Q', [90, 165, 115, 206, 104]],
-    ['A', [0, 194, 104, 154, 96]],
-    ['R', [106, 184, 0, 124, 196, 100, 166]],
-].map(([picture, heights], i) => {
+    ['sun', [0, 190, 92], { thorns: [3] }],
+    ['F', [90, 170, 0, 195], { thorns: [3], doubles: [4] }],
+    ['L', [0, 116, 82, 160], { pads: [2] }],
+    ['Z', [105, 175, 0, 98, 158], { pads: [4], thorns: [3] }],
+    ['M', [120, 196, 0, 188], { forks: [2, 3] }],
+    ['K', [0, 185, 98, 206], { forks: [1, 4], pads: [3] }],
+    ['H', [125, 195, 136], { pads: [1], forks: [2], thorns: [3] }],
+    ['Q', [90, 180, 115, 206, 104], { pads: [3], thorns: [2, 5], doubles: [4] }],
+    ['A', [0, 194, 104, 154, 96], { pads: [5], forks: [1, 2], thorns: [4] }],
+    ['R', [106, 184, 0, 124, 196, 100, 166], { pads: [1, 6], forks: [3, 5], thorns: [4] }],
+
+    ['B', [115, 186, 0, 205], { pads: [1], forks: [2, 3], doubles: [4] }],
+    ['G', [0, 194, 126, 0, 201, 94], { pads: [3, 6], forks: [1, 4, 5], thorns: [2] }],
+    ['W', [193, 0, 98, 207, 116], { pads: [3], forks: [1, 2], thorns: [4, 5] }],
+    ['T', [0, 127, 186, 91, 0, 211], { pads: [2, 4], forks: [3, 5], doubles: [6], thorns: [2] }],
+    ['O', [125, 182, 0, 148, 196, 0], { pads: [1, 4], forks: [2, 3, 6], thorns: [5] }],
+    ['E', [205, 109, 0, 196, 120, 184, 0, 138], { pads: [2, 5], forks: [3, 4, 6, 7], thorns: [2, 8], doubles: [1] }],
+    ['V', [0, 196, 117, 185, 104, 201], { pads: [3, 5], forks: [1, 2, 6], thorns: [4] }],
+    ['U', [125, 204, 0, 110, 190, 0, 194, 93], { pads: [1, 4, 8], forks: [2, 3, 5, 6], thorns: [7] }],
+    ['P', [190, 122, 0, 205, 134, 0, 192], { pads: [2, 5], forks: [1, 3, 6], doubles: [4], thorns: [5, 7] }],
+    ['J', [122, 0, 195, 141, 0, 204], { pads: [1, 4], forks: [2, 3, 5], thorns: [4, 6] }],
+    ['S', [0, 202, 122, 190, 0], { pads: [3], forks: [1, 4, 5], doubles: [2], thorns: [2, 3] }],
+    ['N', [185, 0, 141, 206, 118], { pads: [3, 5], forks: [1, 2], doubles: [4], thorns: [3, 4, 5] }],
+].map(([picture, heights, challenges = {}], i) => {
     const sun = picture === 'sun';
     const word = sun ? 'SUN' : words[picture].toUpperCase();
     return {
-        picture, heights, word, world: Math.floor(i / 2),
+        picture, heights, word, world: Math.floor((i % chapterSize) / 2),
         zh: sun ? '太阳' : meanings[picture],
         audio: sun ? ['wordSun', 'sun'] : ['word' + picture, 'for' + picture],
+        ...challenges,
     };
 });
 
 export function makeCourse(level) {
     const trail = trails[level];
     const { word, heights, world } = trail;
-    const islands = [], springs = [], loot = [], letters = [];
+    const islands = [], springs = [], loot = [], letters = [], thorns = [];
     const space = world === 3;
+    const training = level < 2;
     const treasure = (kind, x, y) => loot.push({ kind, x, y });
+    let x = 288;
     heights.forEach((height, i) => {
-        const x = 288 + i * (world === 3 ? 405 : 355);
-        const lift = (world === 2 || world >= 4) && height > 100 && height < 170;
-        const stand = { x, height, lift, width: i === 0 ? 220 : 192 };
+        const slot = i + 1;
+        const fork = trail.forks?.includes(slot);
+        const pad = trail.pads?.includes(slot) ? { x: x + 170, width: 108 } : null;
+        const prickly = trail.thorns?.includes(slot);
+        const lift = !fork && (world === 2 || world >= 4 || level >= chapterSize) && height > 100 && height < 170;
+        const width = training ? (i === 0 ? 220 : 192) : level < chapterSize ? 182 : level < 18 ? 158 : 136;
+        const stand = { x, height, lift, width };
         if (height) islands.push(stand);
-        if (height >= 170 && !space) springs.push(x - 138);
-        letters.push({ stand, letter: word[i] });
-        // Optional treats invite a higher jump or a detour below the ledge.
+        if (prickly) thorns.push(x - 174);
+        const spring = height >= 170 && !space && !fork && !prickly && !trail.doubles?.includes(slot);
+        if (spring) springs.push(x - 138);
+        const decoy = fork ? [...word.slice(i + 1), ...word].find(l => l !== word[i]) : null;
+        const other = fork && !height ? { x, height: 184, width } : null;
+        if (other) islands.push(other);
+        // The jump icon and bonus star describe the upper path, whichever letter is right.
+        const upper = other?.height ?? height;
+        const double = !spring && upper >= (space ? 206 : 170);
+        letters.push({ stand, letter: word[i], pad, decoy, other, double });
         if (i === 0) treasure('fish', 184, 52);
-        else treasure('fish', x - 185, (heights[i - 1] + height) / 2 + 64);
-        if (height) treasure('star', x + 65, height + 122);
+        else treasure('fish', x - 185, (heights[i - 1] + upper) / 2 + 64);
+        if (upper) treasure('star', x + 65, upper + 122);
         else treasure('star', x + 117, 110);
+        // Leave room to turn around at a switch before the next jump.
+        x += (space ? 405 : 355) + (pad ? 160 : 0);
     });
     const gate = letters.at(-1).stand.x + 380;
     treasure('fish', gate - 143, 52);
-    return { ...trail, gate, springs, islands, loot, letters, gravity: space ? 1210 : 1680 };
+    return { ...trail, training, gate, springs, thorns, islands, loot, letters, gravity: space ? 1210 : 1680 };
 }
 
-const liftTravel = 27;
 const jumpSpeed = 711;
-const letterReach = 52;
 
 export function altitude(stand, time) {
-    return stand.height + (stand.lift ? liftTravel * Math.sin(time * 1.85 + stand.x) : 0);
+    return stand.height + (stand.lift ? 27 * Math.sin(time * 1.85 + stand.x) : 0);
+}
+
+function respawn(course, run) {
+    const last = course.letters[run.count - 1]?.stand;
+    Object.assign(run, {
+        x: last?.x || 90, y: last ? altitude(last, run.time) : 0, vx: 0, vy: 0,
+        facing: 1, grounded: true, platform: last?.height ? last : null,
+        grace: .1, landing: 0, canHop: true, spring: null, pose: 'idle', retry: null,
+    });
 }
 
 export function newRun(course, checkpoint) {
-    const count = checkpoint?.count || 0;
-    const last = course.letters[count - 1]?.stand;
-    return {
-        x: last?.x || 90, y: last ? altitude(last, 0) : 0, vx: 0, vy: 0,
-        facing: 1, time: 0, grounded: true, platform: last?.height ? last : null,
-        grace: .1, landing: 0, canHop: true, spring: null, won: false,
-        count, picked: new Set(checkpoint?.picked), pose: 'idle',
+    const run = {
+        time: 0, won: false, count: checkpoint?.count || 0,
+        picked: new Set(checkpoint?.picked), unlocked: !!checkpoint?.unlocked,
     };
+    respawn(course, run);
+    return run;
 }
 
 export function tally(course, run) {
@@ -80,21 +115,25 @@ export function tally(course, run) {
 export function step(course, run, input, dt, notify) {
     if (run.won) return;
     run.time += dt;
+    if (run.retry) {
+        input.jump = false;
+        if (run.time >= run.retry.until) respawn(course, run);
+        return;
+    }
     const wasGrounded = run.grounded;
     const target = course.letters[run.count];
     const direction = input.direction;
     if (direction) run.facing = direction;
     const speed = direction * 280;
     run.vx += Math.sign(speed - run.vx) * Math.min(2200 * dt, Math.abs(speed - run.vx));
-    // Hold the next letter in reach for a child who ran underneath it.
-    const limit = target ? target.stand.x + 32 : course.gate;
+    // Only the two tutorials catch a player who runs past a letter.
+    const limit = course.training && target ? target.stand.x + 32 : course.gate;
     run.x = Math.max(48, Math.min(limit, run.x + run.vx * dt));
     if (run.x === limit || run.x === 48) run.vx = 0;
     if (run.platform) run.y = altitude(run.platform, run.time);
 
     const spring = course.springs.find(x => Math.abs(run.x - x) <= 38);
     if (!spring) run.spring = null;
-    // Ignore early jump taps during a faster launch to preserve the air hop.
     if (spring && run.y <= 29 && run.vy <= 0 && run.spring !== spring) {
         run.spring = spring;
         run.vy = 917;
@@ -105,13 +144,6 @@ export function step(course, run, input, dt, notify) {
         if (run.grace <= 0) run.canHop = false;
         run.grace = 0;
         run.vy = jumpSpeed;
-        if (run.grounded && !run.platform && target && Math.abs(run.x - target.stand.x) < letterReach) {
-            // If the cat missed a spring, let one jump from directly below the
-            // letter clear its ledge. Allow half a 60 Hz gravity step even when
-            // this frame is shorter, since the next frames may be longer.
-            const top = target.stand.height + (target.stand.lift ? liftTravel : 0);
-            run.vy = Math.max(jumpSpeed, Math.sqrt(2 * course.gravity * top) + course.gravity / 120);
-        }
         notify('jump');
     }
     input.jump = false;
@@ -121,8 +153,6 @@ export function step(course, run, input, dt, notify) {
     run.y += run.vy * dt;
     run.grounded = false;
     run.platform = null;
-    // One-way platforms let the cat jump up from underneath. The lower path
-    // is always safe, so missing a jump never costs a letter or a life.
     if (run.vy <= 0) {
         for (const stand of course.islands) {
             if (Math.abs(run.x - stand.x) > stand.width / 2 + 9) continue;
@@ -149,6 +179,15 @@ export function step(course, run, input, dt, notify) {
     run.pose = !run.grounded ? (run.vy > 0 ? 'jump' : 'fall') :
         run.landing > run.time ? 'land' : Math.abs(run.vx) > 1 ? 'run' : 'idle';
 
+    // Only landing on a choice counts. Jumping through a lower letter is safe.
+    const near = target && Math.abs(run.x - target.stand.x) < 60;
+    const wrong = near && target.decoy && run.grounded && run.platform === target.other;
+    const pricked = run.y < 31 && course.thorns.some(x => Math.abs(run.x - x) < 52);
+    if (wrong || pricked) {
+        run.retry = { reason: wrong ? 'letter' : 'thorns', until: run.time + .55 };
+        notify('retry', run.retry.reason);
+        return;
+    }
     for (const [id, item] of course.loot.entries()) {
         if (!run.picked.has(id) && Math.hypot(item.x - run.x, item.y - run.y - 42) < 61) {
             run.picked.add(id);
@@ -156,9 +195,19 @@ export function step(course, run, input, dt, notify) {
         }
     }
     if (target) {
-        const h = altitude(target.stand, run.time);
-        if (Math.abs(run.x - target.stand.x) < letterReach && run.y >= h - 31 && run.y <= h + 88) {
+        const { pad, stand } = target;
+        if (pad && !run.unlocked) {
+            if (run.grounded && !run.platform && Math.abs(run.x - pad.x) <= pad.width / 2) {
+                run.unlocked = true;
+                notify('unlock');
+            }
+            return;
+        }
+        const landed = run.grounded && run.platform === (stand.height ? stand : null);
+        const dy = run.y - altitude(stand, run.time);
+        if (near && (course.training ? dy >= -31 && dy <= 88 : landed)) {
             run.count++;
+            run.unlocked = false;
             notify('letter', target.letter);
         }
     } else if (run.x >= course.gate - 12 && run.grounded) {

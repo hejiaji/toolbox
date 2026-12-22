@@ -32,7 +32,11 @@ function offlineAssets(compiler) {
                 version.update(name).update(compilation.assets[name].buffer());
                 assets.push(name === 'index.html' ? './' : name);
             }
-            const worker = template.replace('__VERSION__', version.digest('hex').slice(0, 16))
+            // Stamp the document after hashing so it identifies the exact cache it came from.
+            const id = version.digest('hex').slice(0, 16);
+            const html = compilation.assets['index.html'].source().toString();
+            compilation.updateAsset('index.html', new RawSource(html.replace('__VERSION__', id)));
+            const worker = template.replace('__VERSION__', id)
                 .replace('__ASSETS__', JSON.stringify(assets));
             compilation.emitAsset('sw.js', new RawSource(worker));
         });

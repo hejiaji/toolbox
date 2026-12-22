@@ -9,6 +9,7 @@ import { Cast, Train, Avatar, Icon } from './Artwork';
 import { Lobby, Learn, Lesson, Finish, Confetti } from './Activities';
 import { Sheets } from './Sheets';
 import { Adventure } from './Adventure';
+import { useMenuUpdates, version } from './offline';
 import { Arcade } from './Arcade';
 import { items } from './Buddy';
 import { Moment, HidingAnimal } from './Extras';
@@ -72,6 +73,7 @@ export function Academy() {
     const rider = together && round && !player.gear?.pet ? state.players[1 - active] : player;
     const trainGear = { ...player.gear, pet: rider.gear?.pet, collar: rider.gear?.collar };
 
+    useMenuUpdates(page === 'home' && !running && !sheet && !moment && saved);
     useEffect(() => {
         document.documentElement.lang = translate(lang)('en', 'zh-CN');
         document.title = translate(lang)('ABC Express', 'ABC 字母列车') + ' · NS Academy';
@@ -384,6 +386,7 @@ export function Academy() {
             total={explored ? 6 : round?.deck.length} depart={round?.last}
             gear={trainGear} owned={player.owned} t={t} happy={locked || !!moment}
             onPet={page === 'home' ? () => showSheet('pet') : undefined}/>
+        {page === 'home' && <small className="academy-version">{version}</small>}
         {(locked || page === 'finish' || moment?.bonus || explored.length === alphabet.length) &&
             <Confetti key={page + (moment?.type || '')} big={!locked || round.last || !!moment?.bonus} />}
         <Sheets sheet={sheet} state={state} turn={turn} saved={saved} t={t} onSelect={select}
