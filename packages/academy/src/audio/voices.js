@@ -1,5 +1,8 @@
 // Audio file, start and duration in seconds. Both languages share the English letter names and picture words.
 const letters = {
+    wordSun: ["words", 17.477, .803],
+    turn0: ["fx/turn0.wav", 0, .627],
+    turn1: ["fx/turn1.wav", 0, .640],
     letterA: ["letters", 0.122, 0.451],
     letterB: ["letters", 0.664, 0.46],
     letterC: ["letters", 1.216, 0.489],
@@ -30,6 +33,7 @@ const letters = {
 
 export const voices = {
     en: {
+        me: ["fx/me.wav", 0, .821],
         answerA: ["en-extra", 60.292, 1.437],
         answerB: ["en-extra", 61.803, 1.507],
         answerC: ["en-extra", 63.386, 1.456],
@@ -229,6 +233,8 @@ export const voices = {
         wordZ: ["words", 24.388, 0.923],
     },
     zh: {
+        sun: ["zh-extra", 79.107, 1.155],
+        me: ["fx/wo.wav", 0, .606],
         answerA: ["zh-extra", 22.836, 1.31],
         answerB: ["zh-extra", 24.222, 1.393],
         answerC: ["zh-extra", 25.69, 1.226],

@@ -4,6 +4,8 @@ import { outfits } from './characters/outfits.js';
 import { alphabet, worlds, cleared, unlocked } from './lessons';
 import { Icon, Avatar, Picture } from './Artwork';
 import { place, range, outfit, starsLabel } from './labels';
+import { Shop } from './Buddy';
+import { HuntPicker, Album } from './Extras';
 import { useOfflineLabel } from './offline';
 
 function Players({ state, t, onSelect, onOutfits }) {
@@ -58,7 +60,7 @@ function WorldMap({ player, t, onSelect }) {
     </>;
 }
 
-function Progress({ player, t, saved }) {
+function Progress({ player, t, saved, onReplay, onGift }) {
     const offline = useOfflineLabel(t);
     const hits = Object.values(player.letters).reduce((n, letter) => n + letter.hits, 0);
     return <>
@@ -79,6 +81,7 @@ function Progress({ player, t, saved }) {
         <p className="legend">
             <b className="learning" />{t('Practising', '练习中')} <b className="known" />{t('Two in a row', '连续答对两次')}
         </p>
+        <Album player={player} t={t} onReplay={onReplay} onGift={onGift}/>
         <small>
             {saved ? t('Saved on this device', '已保存在本机') : t('Storage unavailable · This session only', '无法保存进度')}
             {' · '}<span id="offline">{offline}</span>
@@ -86,7 +89,8 @@ function Progress({ player, t, saved }) {
     </>;
 }
 
-export function Sheets({ sheet, state, saved, t, onSelect, onClose, onOutfits }) {
+export function Sheets({ sheet, state, turn, saved, t, onSelect, onClose, onOutfits,
+    onBuy, onFeed, onReplay, onGift, trips, onStart, together }) {
     const dialog = useRef(null);
     useLayoutEffect(() => {
         if (!sheet) return;
@@ -96,9 +100,14 @@ export function Sheets({ sheet, state, saved, t, onSelect, onClose, onOutfits })
     }, [sheet]);
 
     if (!sheet) return null;
-    const player = state.players[state.active];
-    const name = characters[state.active].label;
+    const index = turn ?? state.active;
+    const player = state.players[index];
+    const name = characters[index].label;
+    const treasure = t(name + '’s treasures', name + ' 的百宝箱');
     const titles = {
+        shop: treasure,
+        pet: treasure,
+        hunt: t('Letter hunt', '找找字母'),
         players: t('Who’s playing?', '谁来玩？'),
         outfits: t('Choose an outfit', '选择服装'),
         map: t('Choose a world', '选择车站'),
@@ -112,14 +121,16 @@ export function Sheets({ sheet, state, saved, t, onSelect, onClose, onOutfits })
             event.clientY < box.top || event.clientY > box.bottom) onClose();
     }
 
-    return <dialog id="sheet" ref={dialog} aria-labelledby="heading" onCancel={onClose} onClick={backdrop}>
+    return <dialog id="sheet" data-sheet={sheet} ref={dialog} aria-labelledby="heading" onCancel={onClose} onClick={backdrop}>
         <button className="close-button pill round" data-action="close" aria-label={t('Close', '关闭')} onClick={onClose}>
             <Icon name="close" />
         </button>
         <h2 id="heading">{titles[sheet]}</h2>
+        {(sheet === 'shop' || sheet === 'pet') && <Shop player={player} t={t} tab={sheet} onBuy={onBuy} onFeed={onFeed}/>}
+        {sheet === 'hunt' && <HuntPicker t={t} trips={trips} onStart={onStart} together={together}/>}
         {sheet === 'players' && <Players state={state} t={t} onSelect={onSelect} onOutfits={onOutfits} />}
         {sheet === 'outfits' && <Wardrobe player={player} t={t} onSelect={onSelect} />}
         {sheet === 'map' && <WorldMap player={player} t={t} onSelect={onSelect} />}
-        {sheet === 'progress' && <Progress player={player} t={t} saved={saved} />}
+        {sheet === 'progress' && <Progress player={player} t={t} saved={saved} onReplay={onReplay} onGift={onGift}/>}
     </dialog>;
 }

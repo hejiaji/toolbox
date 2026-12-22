@@ -4,8 +4,12 @@ import { ActivityArt, Icon, Logo, Picture } from './Artwork';
 import { place, range, outfit } from './labels';
 import { activities, meanings, promptFor } from './prompts';
 import { words } from './pictures';
+import { RunnerCat } from './RunnerCat';
+import { arcadeName } from './Arcade';
 
-export function Lobby({ player, t, onMap, onLearn, onStart }) {
+export function Lobby({ player, trips, t, onMap, onLearn, onStart, onHunt, onRun, progress }) {
+    const level = progress?.level || 0;
+    const best = progress?.best || {};
     const world = player.world;
     return <section id="lobby">
         <h1 aria-label={t('ABC Express', 'ABC 字母列车')}><Logo zh={t(false, true)} /></h1>
@@ -14,12 +18,24 @@ export function Lobby({ player, t, onMap, onLearn, onStart }) {
             <Icon name="map" /> {place(world, t)} <span>{range(world)}</span> <Icon name="down" />
         </button>
         <nav id="modes" aria-label={t('Choose an activity', '选择游戏')}>
+            <button className="tile run-banner" onClick={onRun}
+                aria-label={t('Ragdoll Run', '布偶猫大冒险')}>
+                <RunnerCat pose="jump" bow={!!player.gear?.collar} scarf={1 in best} crown={11 in best}/>
+                <span>{t('Ragdoll Run', '布偶猫大冒险')}
+                    <b>{t('Level ' + (level + 1), '第 ' + (level + 1) + ' 关')}</b>
+                </span>
+                <svg className="play-run" viewBox="0 0 60 60" aria-hidden="true">
+                    <circle cx="30" cy="30" r="27" fill="#ffca39" stroke="#fff8d1" strokeWidth="5"/>
+                    <path d="M24 17L44 30L24 43Z" fill="#773320" stroke="#773320" strokeWidth="4" strokeLinejoin="round"/>
+                </svg>
+            </button>
             <button className="tile learn" data-mode="learn" onClick={onLearn}>
-                <ActivityArt mode="learn" /><span>{t('Learn ABCs', '认识字母')}</span><Icon name="speaker" />
+                <ActivityArt mode="learn" /><span>{t('Learn ABCs', '认识字母')}</span>
             </button>
             {modes.map(({ id, name }) => {
-                const last = player.trips[world + id];
-                return <button key={id} data-mode={id} className={`tile ${id}`} onClick={() => onStart(id)}>
+                const hunt = id === 'find';
+                const last = !hunt && trips[world + id];
+                return <button key={id} data-mode={id} className={`tile ${id}`} onClick={hunt ? onHunt : () => onStart(id)}>
                     <ActivityArt mode={id} /><span>{t(name, activities[id])}</span>
                     {last?.index && last.deck ? <small>{last.index}/{last.deck.length}</small> :
                         last?.completed ? <small><Icon name="check" /></small> : null}
@@ -57,7 +73,8 @@ export function Lesson({ round, trip, t, onRepeat, onChoose }) {
     const hint = trip.misses >= 2;
     const retry = hint ? t('Follow the glow!', '试试发光的那个！') : t('Try again!', '别急，再试试。');
     return <section id="lesson" aria-label={t('Play', '开始游戏')}>
-        <button id="prompt" onClick={onRepeat} aria-label={t('Hear again. ', '再听一遍。') + text}>
+        <button id="prompt" className={round.golden ? 'golden' : ''} onClick={onRepeat} aria-label={t('Hear again. ', '再听一遍。') + text}>
+            {round.golden && <em><Icon name="star"/>×2</em>}
             <span>{prompt}</span>
             <b>{mode === 'gap' ? [...sequence].map(l => l === letter
                 ? <strong key={l} className="blank">{feedback ? letter : '?'}</strong>
@@ -82,19 +99,23 @@ export function Lesson({ round, trip, t, onRepeat, onChoose }) {
     </section>;
 }
 
-export function Finish({ player, name, trip, t, onNext, onHome }) {
-    const i = player.world;
-    const reward = trip.completed === 1 && modes.filter(m => player.trips[i + m.id]?.completed).length === 1;
-    const message = reward ? t(`${outfit(i + 1, t)} outfit unlocked`, `解锁了「${outfit(i + 1, t)}」服装`) :
-        t(`Great job, ${name}!`, `${name}，真棒！`);
-    const ride = worlds[i + 1] ? t(`Next stop · ${place(i + 1, t)}`, `下一站 · ${place(i + 1, t)}`) :
-        t('Ride again', '再玩一次');
+export function Finish({ name, trip, round, together, t, onNext, onHome, onGift }) {
+    const { world: i, mode, opened, unlock } = round;
+    const hunt = mode === 'find';
+    const next = hunt ? arcadeName((i + 1) % worlds.length, t) : worlds[i + 1] ?
+        t('Next stop · ' + place(i + 1, t), '下一站 · ' + place(i + 1, t)) : t('Ride again', '再玩一次');
+    const label = hunt ? arcadeName(i, t) : place(i, t);
+    const message = unlock ? t(outfit(i + 1, t) + ' outfit unlocked', '解锁了「' + outfit(i + 1, t) + '」服装') :
+        together ? t('Great teamwork!', '合作真棒！') : t('Great job, ' + name + '!', name + '，真棒！');
     return <section id="finish" aria-live="polite">
         <div className="prize"><Picture letter={worlds[i].sticker} /></div>
-        <h2>{t(`${place(i, t)} complete!`, `${place(i, t)}站完成啦！`)}</h2>
-        <p><Icon name="star" /> +{trip.index} · {message}</p>
-        <button className="tile find" data-action="next" onClick={onNext}>{ride} <Icon name="arrow" /></button>
-        <button className="pill" data-action="home" onClick={onHome}>{t('Choose activity', '选择游戏')}</button>
+        <h2>{t(label + ' complete!', label + '完成啦！')}</h2>
+        <p><Icon name="star" /> +{trip.earned} · {message}</p>
+        {opened ? <p className="opened"><Icon name="present"/>{t('+' + opened + ' stars & 1 fish', '+' + opened + ' 颗星和 1 条小鱼')}
+            {together && t(' each', '（每人）')}</p> :
+            <button className="pill open-gift" onClick={onGift}><Icon name="present"/>{t('Open present', '拆礼物')}</button>}
+        <button className="tile find" onClick={onNext}>{next} <Icon name="arrow" /></button>
+        <button className="pill" onClick={onHome}>{t('Choose activity', '选择游戏')}</button>
     </section>;
 }
 

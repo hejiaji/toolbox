@@ -95,7 +95,7 @@ function deviceVoice(lang, text) {
 
 // Fetches can finish after a new answer, language change or mute. Only the
 // latest request may schedule narration. Return its length for feedback timing.
-export function speak(lang, keys, text) {
+export function speak(lang, keys, text, volume = .83) {
     stop();
     if (!enabled || document.hidden) return 0;
     const id = utterance;
@@ -103,11 +103,11 @@ export function speak(lang, keys, text) {
     if (!context) {
         deviceVoice(lang, text);
     } else {
-        Promise.all(clips.map(([file]) => buffer(file + '.mp3'))).then(audio => {
+        Promise.all(clips.map(([file]) => buffer(file.endsWith('.wav') ? file : file + '.mp3'))).then(audio => {
             if (id !== utterance) return;
             let when = context.currentTime + 0.04;
             clips.forEach(([, offset, duration], i) => {
-                source(audio[i], speaking, 0.83).start(when, offset, duration);
+                source(audio[i], speaking, volume).start(when, offset, duration);
                 when += duration;
             });
         }).catch(() => {

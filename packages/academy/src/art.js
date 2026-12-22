@@ -1,6 +1,18 @@
 import React from "react";
 
 const icons = {
+    shop: <g stroke="#473469" strokeWidth="1.8">
+        <rect x="5" y="11" width="22" height="17" rx="2" fill="#ffce53"/>
+        <path d="M10 28V18H17V28" fill="#ac6554"/><path d="M20 18H25V23H20Z" fill="#7ef1ff"/>
+        <path d="M3 11L7 4H25L29 11V12Q26 18 22 13Q19 17 16 13Q13 17 10 13Q5 17 3 12Z" fill="#ff535f"/>
+        <path d="M12 5L10 12Q12 15 15 12L15 5ZM20 5L22 12Q20 15 17 12V5Z" fill="white" stroke="none"/>
+    </g>,
+    present: <g stroke="#ac295a" strokeWidth="2">
+        <path d="M16 10C-6 8 12-8 16 10C20-8 38 8 16 10" fill="#ffbd36" stroke="#eb711e"/>
+        <rect x="5" y="13" width="22" height="16" rx="2" fill="#ff536f"/>
+        <rect x="3" y="9" width="26" height="7" rx="2" fill="#ff7c87"/>
+        <path d="M16 10V28" stroke="#ffdf36" strokeWidth="5" strokeLinecap="butt"/>
+    </g>,
     speaker: <><path d="M4 12H9L17 5V27L9 20H4Z" fill="currentColor"/><path d="M21 11Q26 16 21 21M25 6Q34 16 25 26"/></>,
     mute: <><path d="M4 12H9L17 5V27L9 20H4Z" fill="currentColor"/><path d="M22 12L30 20M30 12L22 20"/></>,
     star: <><path stroke="#f49011" strokeWidth="2" fill="#ffd331" d="M14 4Q16 0 18 4L21 10 28 11Q32 12 29 15L24 20 25 27Q26 31 22 29L16 26 10 29Q6 31 7 27L8 20 3 15Q0 12 4 11L11 10Z"/><path d="M11 13L13 12L16 6" stroke="#fff7a9" strokeWidth="2"/></>,

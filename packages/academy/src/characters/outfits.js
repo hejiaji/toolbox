@@ -120,7 +120,10 @@ export function kitSheet(sheet, index) {
     canvas.height = sheet.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(sheet, 0, 0);
-    uniform(ctx, outfits[index], false);
-    uniform(ctx, outfits[index], true);
+    // The shop costume layers over the chosen station outfit.
+    const kit = index === "hero" ?
+        { cloth: "#1755d3", trim: "#ffe85c", leg: "#122163", badge: "star" } : outfits[index];
+    uniform(ctx, kit, false);
+    uniform(ctx, kit, true);
     return canvas;
 }

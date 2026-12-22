@@ -151,6 +151,10 @@ const shapes = {
     p('white','M7 115 C0 96 15 92 19 92 C24 77 46 76 51 95 C73 94 75 124 56 128 Q14 134 7 115') +
     group('translate(8 27) scale(.76)', face(38,106,13))) + gem(80,102,12),
 
+  sun: Array.from({length:12}, (_,i) => group(`rotate(${i*30} 80 80)`,
+    p('orange','M68 31 L76 8 Q80 1 84 8 L92 31Z'))).join('') +
+    e('yellow',80,80,49) + face(80,81,24) + gloss('M44 62 Q52 46 70 42'),
+
   T: e('green',42,119,16,16) + e('green',89,119,16,16) +
     p('leaf','M62 121 Q9 124 6 101 Q32 107 62 84') +
     line('leaf',23,'M91 104 Q120 113 123 77') + e('leaf',124,76,29,28) +
