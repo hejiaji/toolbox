@@ -1,19 +1,18 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { RunnerCat } from './RunnerCat';
 import { FinishGate, Island, Spring, Treasure } from './TrailArt';
-import { altitude, step, steerTo } from './trail';
+import { altitude, step } from './trail';
 import { Icon } from './Artwork';
 import { play, speak } from './sound';
 
 const keys = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: 0, Space: 0, KeyW: 0 };
 
 function controls() {
-    const input = { direction: 0, jump: false, to: null };
+    const input = { direction: 0, jump: false };
     const held = new Map();
     let pulseUntil = 0;
 
     function press(id, direction) {
-        input.to = null;
         if (!direction) {
             input.jump = true;
             return;
@@ -22,10 +21,19 @@ function controls() {
         input.direction = direction;
         pulseUntil = performance.now() + 160;
     }
-    function reset(to = null) {
+    function reset() {
         held.clear();
         pulseUntil = 0;
-        Object.assign(input, { direction: 0, jump: false, to });
+        input.direction = 0;
+        input.jump = false;
+    }
+
+    // A short tap takes a step. An interrupted hold should stop immediately.
+    function cancel(event) {
+        if (held.delete(event.pointerId) && !held.size) {
+            pulseUntil = 0;
+            input.direction = 0;
+        }
     }
 
     function bind(direction) {
@@ -35,8 +43,8 @@ function controls() {
                 press(event.pointerId, direction);
             },
             onPointerUp: event => held.delete(event.pointerId),
-            onPointerCancel: event => held.delete(event.pointerId),
-            onLostPointerCapture: event => held.delete(event.pointerId),
+            onPointerCancel: cancel,
+            onLostPointerCapture: cancel,
             onClick(event) {
                 if (!event.detail) {
                     press('assist', direction);
@@ -55,9 +63,8 @@ function controls() {
             if (!event.repeat) press(event.code, keys[event.code]);
         },
         up: event => held.delete(event.code),
-        update(course, run, now) {
-            if (input.to !== null) steerTo(course, run, input);
-            else if (held.size) input.direction = [...held.values()].at(-1);
+        update(now) {
+            if (held.size) input.direction = [...held.values()].at(-1);
             else if (now > pulseUntil) input.direction = 0;
         },
     };
@@ -65,36 +72,40 @@ function controls() {
 
 const move = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)';
 
+const arrow = <svg viewBox="0 0 64 48" aria-hidden="true">
+    <path d="M6 17H33V6L58 24 33 42V31H6Z" fill="currentColor"
+        stroke="currentColor" strokeWidth="6" strokeLinejoin="round"/>
+</svg>;
+
 export function RunField({ course, run, paused, onPickup, gear, sky, t }) {
     const [pad] = useState(controls);
     const [pose, setPose] = useState(run.pose);
     const [start] = useState(() => ({ count: run.count, picked: new Set(run.picked) }));
     const scene = useRef(), cat = useRef(), shadow = useRef(), stands = useRef([]);
-    const view = useRef({}), pickup = useRef(onPickup);
+    const pickup = useRef(onPickup);
     useLayoutEffect(() => { pickup.current = onPickup; });
 
     useLayoutEffect(() => {
         if (paused) return;
         let frame, previous, dirty;
-        const camera = view.current;
+        let scale, span, base;
         const screen = scene.current.parentElement;
 
         function resize() {
-            const { width, height, left } = screen.getBoundingClientRect();
+            const { width, height } = screen.getBoundingClientRect();
             // Keep the next ledge and the entire gate in reach on narrow screens.
             // Portrait has a second row of controls above the play area.
             const portrait = width <= height * .9;
-            const scale = Math.min(width / 630, height / (portrait ? 825 : 648));
-            Object.assign(camera, { scale, left, span: width / scale,
-                base: height * (portrait ? .715 : .748) });
+            scale = Math.min(width / 630, height / (portrait ? 825 : 648));
+            span = width / scale;
+            base = height * (portrait ? .715 : .748);
             draw();
         }
 
         function draw() {
-            const { span, scale, base } = camera;
-            camera.x = Math.max(0, Math.min(run.x - span * .24, course.gate - span * .72));
-            scene.current.style.transform = move(-camera.x * scale, base) + ' scale(' + scale + ')';
-            sky.current.style.transform = move(-camera.x * scale * .04, 0);
+            const x = Math.max(0, Math.min(run.x - span * .24, course.gate - span * .72));
+            scene.current.style.transform = move(-x * scale, base) + ' scale(' + scale + ')';
+            sky.current.style.transform = move(-x * scale * .04, 0);
             cat.current.style.transform = move(run.x, -run.y) + ' scaleX(' + run.facing + ')';
             shadow.current.style.transform = move(run.x, run.platform ? -run.y : 0);
             shadow.current.style.opacity = run.platform ? .35 : Math.max(.08, .35 - run.y / 900);
@@ -114,7 +125,7 @@ export function RunField({ course, run, paused, onPickup, gear, sky, t }) {
             const last = run.pose;
             while (elapsed > 0) {
                 const dt = Math.min(elapsed, 1 / 120);
-                pad.update(course, run, now);
+                pad.update(now);
                 step(course, run, pad.input, dt, notify);
                 elapsed -= dt;
             }
@@ -146,23 +157,17 @@ export function RunField({ course, run, paused, onPickup, gear, sky, t }) {
     }, [course, run, pad, paused, sky]);
 
     const next = course.letters[run.count];
-    const goal = next?.stand.x ?? course.gate;
-    function walk(event) {
-        const { x, left, scale } = view.current;
-        const dest = (event.clientX - left) / scale + x;
-        if (Math.abs(dest - goal) <= 85) pad.reset(goal);
-        else if (Math.abs(dest - run.x) < 44) pad.input.jump = true;
-        else pad.reset(Math.max(48, Math.min(goal, dest)));
-    }
+    const hint = !next ? t('Run to the gate!', '跑到终点！') :
+        next.stand.height ? t('Jump to ', '跳起来收集 ') + next.letter :
+            t('Run to ', '跑去收集 ') + next.letter;
 
     return <>
-        <div className="run-field" onPointerDown={walk}>
+        <div className="run-field" aria-hidden="true">
             <div className="run-scene" ref={scene}>
                 <div className="run-path"/>
                 <div className="run-gate" style={{ left: course.gate - 69 }}>
                     <FinishGate world={course.world} open={!next}/>
-                    {!next && <button className="goal" onClick={() => pad.reset(course.gate)}
-                        aria-label={t('Go to the gate', '跑到终点')}><Icon name="down"/></button>}
+                    {!next && <Icon name="down"/>}
                 </div>
                 {course.springs.map(x => <div key={x} style={{ left: x - 35 }}><Spring/></div>)}
                 {course.letters.map(({ stand, letter }, i) =>
@@ -172,10 +177,9 @@ export function RunField({ course, run, paused, onPickup, gear, sky, t }) {
                             <Island world={course.world} width={stand.width}/>
                         </div>}
                         {i >= start.count && i < run.count && <i className="run-spark" aria-hidden="true"/>}
-                        {i >= run.count && <button className="run-letter" disabled={i !== run.count}
-                            aria-label={t('Collect ', '收集字母 ') + letter} onClick={() => pad.reset(stand.x)}>
+                        {i >= run.count && <span className={'run-letter' + (i === run.count ? ' next' : '')}>
                             {i === run.count && <Icon name="down"/>}{letter}
-                        </button>}
+                        </span>}
                     </div>
                 )}
                 {course.loot.map(({ kind, x, y }, i) => !start.picked.has(i) &&
@@ -188,9 +192,9 @@ export function RunField({ course, run, paused, onPickup, gear, sky, t }) {
             </div>
         </div>
         <div className="run-pad">
-            <button className="tile pair" aria-label={t('Move left', '向左跑')} {...pad.bind(-1)}><Icon name="arrow"/></button>
-            <button className="tile pair" aria-label={t('Move right', '向右跑')} {...pad.bind(1)}><Icon name="arrow"/></button>
-            <span aria-live="polite">{next ? t('Tap the glowing letter', '点一点发光的字母') : t('Run to the gate!', '跑到终点！')}</span>
+            <button className="tile pair" aria-label={t('Move left', '向左跑')} {...pad.bind(-1)}>{arrow}</button>
+            <button className="tile pair" aria-label={t('Move right', '向右跑')} {...pad.bind(1)}>{arrow}</button>
+            <span aria-live="polite">{hint}</span>
             <button className="tile" {...pad.bind(0)}><Icon name="arrow"/>{t('Jump', '跳跃')}</button>
         </div>
     </>;

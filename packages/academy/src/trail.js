@@ -167,17 +167,3 @@ export function step(course, run, input, dt, notify) {
         notify('finish');
     }
 }
-
-// A tap sets a destination in the world. This lets small hands play one-handed;
-// the directional controls still give full control over when to jump.
-export function steerTo(course, run, input) {
-    const target = course.letters[run.count]?.stand;
-    const goal = Math.min(input.to, target?.x ?? course.gate);
-    const distance = goal - run.x;
-    const below = target && run.y < altitude(target, run.time) - 31;
-    const close = target && Math.abs(target.x - run.x) < 144 && goal > target.x - letterReach;
-    const stopped = Math.abs(distance) < 12;
-    input.direction = stopped ? 0 : Math.sign(distance);
-    if (below && close && (run.grounded || (run.canHop && run.vy <= 0))) input.jump = true;
-    if (stopped && !(close && below)) input.to = null;
-}
