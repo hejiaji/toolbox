@@ -129,6 +129,7 @@ checkBrowsers(paths.appPath, isInteractive)
     serverConfig.static = [
       serverConfig.static,
       { directory: academyDir, publicPath: paths.publicUrlOrPath + 'academy/' },
+      { directory: path.join(paths.appSrc, 'sky-patrol'), publicPath: paths.publicUrlOrPath + 'patrol/' },
     ];
     const devServer = new WebpackDevServer({ ...serverConfig, port, host: HOST }, compiler);
     // Launch WebpackDevServer.

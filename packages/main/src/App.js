@@ -5,6 +5,15 @@ import { initGA, trackPageView } from "./ga";
 
 const TOOL_ITEMS = [
     {
+        path: "/patrol",
+        href: `${process.env.PUBLIC_URL}/patrol/`,
+        title: "NS Sky Patrol",
+        description: "Fly through space with Nolan and Saiya. Pilot one plane solo or team up in Twin Jets.",
+        tag: "Arcade game",
+        accent: "#455ccd",
+        emoji: "🚀",
+    },
+    {
         path: "/whip",
         href: "https://hejiaji.cn/whip/",
         title: "Whip NS",

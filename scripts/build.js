@@ -209,4 +209,7 @@ function copyPublicFolder() {
     dereference: true,
     filter: file => file !== paths.appHtml,
   });
+  fs.copySync(path.join(paths.appSrc, 'sky-patrol'), path.join(paths.appBuild, 'patrol'), {
+    filter: file => !['README.md', 'cover.png'].includes(path.basename(file)),
+  });
 }

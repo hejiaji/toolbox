@@ -1,6 +1,6 @@
 # NS Sky Patrol
 
-Play at [hejiaji.cn/patrol/](https://hejiaji.cn/patrol/). Edit the source in `toolbox/packages/sky-patrol`. GitHub Pages serves a static copy from `hejiaji.github.io/patrol`. All paths are relative to the game directory.
+Play at [hejiaji.cn/toolbox/patrol/](https://hejiaji.cn/toolbox/patrol/). Edit the source in `packages/sky-patrol`. The Toolbox development server and production build both serve the game under `/toolbox/patrol/`. Publish it with Toolbox on the `gh-pages` branch.
 
 This is a standalone browser game. From the Toolbox checkout, start the local preview with
 
