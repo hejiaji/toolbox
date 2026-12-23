@@ -6,9 +6,12 @@ Run these commands from the Toolbox root.
 
 - `yarn start` serves the game through the NS Academy card at `/toolbox/academy/`. Refresh the game after editing its files.
 - `yarn build:academy` produces the static app in `packages/academy/build/`. The build generates the offline file list and cache version from the bundle and assets.
+- `yarn release:academy` publishes the game at [hejiaji.cn/academy/](https://hejiaji.cn/academy/). The regular Toolbox deploy only publishes `/toolbox/`.
 
-The main menu shows the version from `packages/academy/package.json` with a `v` prefix. Bump that version before building a new release. Automatic updates detect changes to the game files even when the displayed version stays the same.
+## Publishing Academy
 
-The public Toolbox card links to `/academy/`. For a release, publish the contents of `packages/academy/build/` at that path on hejiaji.cn. The regular Toolbox deploy only publishes `/toolbox/`. Keep source edits in this package.
+Keep `toolbox` on `main` and the sibling `hejiaji.github.io` checkout on `master`. Commit your Academy changes, then run `yarn release:academy` from the Toolbox root. The command increments the patch number in `packages/academy/package.json` (for example, `v1.0.0` → `v1.0.1`), builds the game, pushes the version commit to Toolbox and publishes the generated `academy/` files to GitHub Pages.
+
+If a push fails, rerun the same command before making further Academy changes. It reuses the version from the last release commit. Local builds and previews leave the version unchanged. The offline updater continues to identify builds by file content.
 
 To check offline play, serve the build over HTTPS or localhost. Open the star counter, wait for **Ready offline**, disconnect, reload and resume an activity. Progress uses `ns-academy:abc:1` in local storage on the current origin.
