@@ -1,9 +1,16 @@
-// Rectangles in the shared transparent aircraft sheet. Nose is up for players.
+import { drawBeams, drawHazards, drawMissile } from './effects.js';
+
+// Rectangles in the shared transparent aircraft sheets. Nose is up for players.
 const cells = {
     prop: [74, 26, 596, 385], red: [711, 43, 431, 308],
     blue: [45, 434, 384, 291], drone: [466, 462, 322, 250],
     amber: [819, 436, 393, 288], boss: [23, 748, 1207, 477],
+    aircraft: [30, 6, 1026, 358], dragon: [4, 364, 1078, 330],
+    robot: [30, 695, 1026, 340], fortress: [4, 1036, 1078, 404],
+    falcon: [14, 83, 599, 502], falcon2: [634, 83, 599, 502],
+    comet: [14, 685, 607, 443], comet2: [633, 685, 612, 443],
 };
+const bosses = ['boss', 'aircraft', 'dragon', 'robot', 'fortress'];
 
 export function sprite(ctx, art, name, x, y, width, height) {
     const cell = cells[name];
@@ -11,17 +18,69 @@ export function sprite(ctx, art, name, x, y, width, height) {
     ctx.drawImage(art, ...cell, x - width / 2, y - height / 2, width, height);
 }
 
-export function paintModes(art) {
+// Paint only the colored panels, preserving the canopy, reflections and trim.
+// The two pilots use complementary colors even when wearing the same skin.
+const liveries = {
+    mint: [[0, .98, .65], [.59, .25, 1]],
+    rose: [[1, .08, .49], [.19, .67, 1]],
+    gold: [[1, .69, .03], [1, .04, .14]],
+};
+
+function aircraft(art, gear, duo, index) {
+    const classic = gear.aircraft === 'classic';
+    const id = classic ? (duo ? index ? 'amber' : 'blue' : 'prop') : gear.aircraft + (index ? '2' : '');
+    const [, , width, height] = cells[id];
+    const image = document.createElement('canvas');
+    image.width = width;
+    image.height = height;
+    const ctx = image.getContext('2d');
+    sprite(ctx, classic ? art.planes : art.fleet, id, width / 2, height / 2, width);
+    const tint = liveries[gear.skin]?.[index];
+    if (tint) {
+        const pixels = ctx.getImageData(0, 0, width, height);
+        const p = pixels.data;
+        for (let j = 0; j < p.length; j += 4) {
+            const r = p[j], g = p[j + 1], b = p[j + 2];
+            if (index ? r <= b + 24 || g > .82 * r : b <= r + 24 || g > .83 * b) continue;
+            const shade = Math.min(r, g, b), range = Math.max(r, g, b) - shade;
+            for (let k = 0; k < 3; k++) p[j + k] = shade + range * tint[k];
+        }
+        ctx.putImageData(pixels, 0, 0);
+    }
+    return image;
+}
+
+function placeShip(ctx, image, x, y, width) {
+    const height = width * image.height / image.width;
+    ctx.drawImage(image, x - width / 2, y - height / 2, width, height);
+}
+
+export function paintBoss(canvas, art, index) {
+    const { width, height } = canvas;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    sprite(ctx, index ? art.bosses : art.planes, bosses[index], width / 2, height / 2, width * .97);
+}
+
+export function paintPreview(canvas, art, gear) {
+    const ctx = canvas.getContext('2d');
+    const { width, height } = canvas;
+    ctx.clearRect(0, 0, width, height);
+    placeShip(ctx, aircraft(art, gear, false, 0), width / 2, height / 2, width * .96);
+}
+
+export function paintModes(art, gear) {
     for (const canvas of document.querySelectorAll('.mode-icon')) {
         const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.save();
         ctx.translate(139, 120);
         ctx.rotate(.46);
         if (canvas.dataset.icon === 'solo') {
-            sprite(ctx, art, 'prop', 0, 0, 255);
+            placeShip(ctx, aircraft(art, gear, false, 0), 0, 0, 248);
         } else {
-            sprite(ctx, art, 'blue', -47, -27, 170);
-            sprite(ctx, art, 'amber', 52, 36, 160);
+            placeShip(ctx, aircraft(art, gear, true, 0), -47, -27, 155);
+            placeShip(ctx, aircraft(art, gear, true, 1), 52, 36, 148);
         }
         ctx.restore();
     }
@@ -177,9 +236,9 @@ function enemy(c, sheet, e, x, y, w, h, drones) {
     c.restore();
 }
 
-function boss(c, sheet, b, w, h, t) {
+function boss(c, art, index, b, w, h, t) {
     const bx = b.x * w, by = b.y * h, bw = b.w * w, bh = b.h * h;
-    sprite(c, sheet, 'boss', bx, by, bw, bh);
+    sprite(c, index ? art.bosses : art.planes, bosses[index], bx, by, bw, bh);
     for (const [i, part] of b.parts.entries()) {
         const x = part.x * w, y = part.y * h;
         const radius = bw * (i < 2 ? .061 : .073);
@@ -223,7 +282,7 @@ function jetstream(c, x, y, size, tint, t, jet) {
     }
 }
 
-function plane(c, sheet, p, i, duo, t, w, h, u) {
+function plane(c, ship, p, i, duo, model, t, w, h, u) {
     if (!p.hp) return;
     const pw = u * (duo ? .18 : .28), x = w * p.x, y = h * p.y + Math.sin(t * 4) * .003 * u;
     c.save();
@@ -237,11 +296,14 @@ function plane(c, sheet, p, i, duo, t, w, h, u) {
     if (p.invuln > 0) c.globalAlpha = .64 + .33 * Math.sin(t * 34);
     c.rotate(p.bank || 0);
     c.scale(1 - Math.abs(p.bank || 0) * .49, 1);
+    const prop = !duo && model === 'classic';
+    const offset = prop ? .206 : model === 'classic' ? .153 : .108;
+    const exhaust = prop ? .03 : model === 'falcon' ? .24 : .31;
     for (const side of [-1, 1]) {
-        jetstream(c, pw * side * (duo ? .153 : .206), pw * (duo ? .31 : .03), pw, i ? orange : blue, t, duo);
+        jetstream(c, pw * side * offset, pw * exhaust, pw, i ? orange : blue, t, !prop);
     }
-    sprite(c, sheet, duo ? i ? 'amber' : 'blue' : 'prop', 0, 0, pw);
-    if (!duo) {
+    placeShip(c, ship, 0, 0, pw);
+    if (prop) {
         // Blades turn in the plane perpendicular to the direction of travel.
         for (const side of [-1, 1]) {
             c.beginPath();
@@ -274,17 +336,19 @@ function drawShot(c, shot, u, w, h, duo) {
 }
 
 // One compact effects list per flight. The simulation owns all hit testing.
-export function createScene(canvas, art, duo, sky) {
+export function createScene(canvas, art, game, sky) {
     const tile = landscape(art[sky]);
     const space = sky === 'galaxy';
+    const duo = game.mode === 'duo';
+    const ships = game.players.map((p, i) => aircraft(art, game.loadout, duo, i));
     const c = canvas.getContext('2d', { alpha: false });
     const bursts = [];
     let lightning = 0;
 
     function burst(event) {
         if (event.type === 'special') lightning = .54;
-        if (['kill', 'damage', 'star', 'hit', 'break', 'won', 'boost', 'shield', 'heart', 'revive', 'block'].includes(event.type)) {
-            const big = event.type === 'won' || event.type === 'break';
+        if (['kill', 'damage', 'star', 'hit', 'break', 'won', 'boost', 'shield', 'heart', 'revive', 'block', 'clear', 'shatter'].includes(event.type)) {
+            const big = event.type === 'won' || event.type === 'break' || event.type === 'clear';
             const life = big ? 1 : event.type === 'hit' ? .18 : .54;
             bursts.push({ ...event, big, life, age: 0, seed: Math.random() * tau });
         }
@@ -362,16 +426,21 @@ export function createScene(canvas, art, duo, sky) {
             c.stroke();
             c.setLineDash([]);
         }
-        for (const shot of g.shots) drawShot(c, shot, u, w, h, duo);
+        drawHazards(c, g, art, w, h, u, t);
+        for (const shot of g.shots) {
+            if (shot.kind === 'missile') drawMissile(c, shot, art, w, h, u, t);
+            else drawShot(c, shot, u, w, h, duo);
+        }
         for (const e of g.enemies) {
             enemy(c, art.planes, e, e.x * w, e.y * h + Math.sin(t * 3 + e.x * 7) * u * .005,
                 e.w * w, e.h * h, duo || space);
         }
-        if (g.boss && g.status !== 'won') boss(c, art.planes, g.boss, w, h, t);
+        if (g.boss && g.status !== 'won') boss(c, art, g.worldIndex, g.boss, w, h, t);
         for (const item of g.pickups) {
             bonus(c, item.kind, item.x * w, item.y * h, u * (item.kind === 'star' ? .031 : .044), t);
         }
-        g.players.forEach((p, i) => plane(c, art.planes, p, i, duo, t, w, h, u));
+        drawBeams(c, g, w, h, u, t);
+        g.players.forEach((p, i) => plane(c, ships[i], p, i, duo, g.loadout.aircraft, t, w, h, u));
         for (const b of g.bullets) {
             const x = b.x * w, y = b.y * h;
             glow(c, x, y, .042 * u, '#ff143e');

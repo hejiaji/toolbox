@@ -31,6 +31,22 @@
         <symbol id="home" viewBox="0 0 48 48"><path d="M1 22L24 2L47 22L43 27L40 24V44H29V30H19V44H8V24L5 27Z"/></symbol>
         <symbol id="heart" viewBox="0 0 48 48"><path d="M24 44L6 27C-9 11 10 -4 24 10C38 -4 57 11 42 27Z"/></symbol>
         <symbol id="star" viewBox="0 0 48 48"><path d="M24 1L31 15L47 18L36 29L38 45L24 38L10 45L12 29L1 18L17 15Z"/></symbol>
+        <symbol id="infinity" viewBox="0 0 60 48">
+            <path d="M30 24C20 8 5 7 5 24S20 40 30 24S55 8 55 24S40 40 30 24Z" stroke="currentColor" stroke-width="7" fill="none"/>
+        </symbol>
+        <symbol id="hangarIcon" viewBox="0 0 48 48">
+            <path d="M19 17V10Q24 -5 29 10V17L46 28V34L29 28L27 39L33 43V47L24 45L15 47V43L21 39L19 28L2 34V28Z"/>
+        </symbol>
+        <symbol id="cup" viewBox="0 0 48 48">
+            <path d="M11 4H37V13Q37 30 27 31V37Q27 40 36 40V45H12V40Q21 40 21 37V31Q11 30 11 13Z"/>
+            <path d="M12 10H4Q4 22 15 24M36 10H44Q44 22 33 24" fill="none" stroke="currentColor" stroke-width="4"/>
+        </symbol>
+        <symbol id="check" viewBox="0 0 48 48">
+            <path d="M6 25L18 37L42 11" stroke="currentColor" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="standard" viewBox="0 0 48 48"><path d="M13 40V15M35 40V15" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></symbol>
+        <symbol id="triple" viewBox="0 0 48 48"><path d="M24 31V6M14 40L5 16M34 40L43 16" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></symbol>
+        <symbol id="laser" viewBox="0 0 48 48"><path d="M20 1H28L30 34L44 27L35 38L44 44H4L13 38L4 27L18 34Z"/></symbol>
         <symbol id="zap" viewBox="0 0 48 48"><path d="M20 3H40L28 19H41L13 46L20 27H8Z" stroke="#ffec57" stroke-linejoin="round" stroke-width="3"/></symbol>
         <symbol id="lock" viewBox="0 0 48 48"><path d="M13 22V16A11 11 0 0 1 35 16V22" stroke="currentColor" stroke-width="6" fill="none"/><rect x="6" y="18" width="36" height="26" rx="7"/></symbol>
         <symbol id="close" viewBox="0 0 48 48"><path d="M10 10L38 38M38 10L10 38" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></symbol>
@@ -59,6 +75,11 @@
                     <svg class="play-icon"><use href="#play"/></svg>
                 </button>
             </div>
+            <nav class="dock" aria-label="Flight options">
+                <button data-action="missions"><svg><use href="#map"/></svg>Missions</button>
+                <button data-action="gear"><svg><use href="#hangarIcon"/></svg>Hangar<span id="total"><svg><use href="#star"/></svg><span>0</span></span></button>
+                <button data-action="endless"><svg><use href="#infinity"/></svg>Endless</button>
+            </nav>
         </section>
         <section id="sky" hidden>
             <canvas id="board" aria-label="Drag to fly. Your plane fires automatically."></canvas>

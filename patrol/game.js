@@ -1,7 +1,10 @@
 import { createGame, fitGame, missionCount, step, useSpecial as blast } from './engine.js';
 import { controls, move } from './controls.js';
-import { createScene, paintModes } from './art.js';
+import { createScene, paintModes, paintBoss, paintPreview } from './art.js';
 import * as sound from './audio.js';
+
+import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, equip, modes } from './progress.js';
+import { icon, button, pad, howTo, pauseMenu, missionPicker, endlessMenu, hangarMenu, summary } from './menus.js';
 
 const $ = selector => document.querySelector(selector);
 const home = $('#hangar'), sky = $('#sky'), canvas = $('#board'), panel = $('#panel');
@@ -10,42 +13,51 @@ const score = $('#score'), bolt = $('#bolt'), bossbar = $('#bossbar'), hints = $
 const message = $('#callout'), mission = $('.mission span');
 const names = ['Nolan', 'Saiya'];
 const storage = 'ns-sky-patrol.1';
-const titles = { solo: 'Solo Patrol', duo: 'Twin Jets' };
-const space = { name: 'Outer Space', sky: 'galaxy', stops: ['Saturn', 'Earth', 'Mars', 'Black Hole'] };
-const skies = {
-    solo: { name: 'Tropical Islands', sky: 'islands' },
-    duo: { name: 'Night Islands', sky: 'night' },
-};
-const worldFor = (mode, level) => level <= space.stops.length ? space : skies[mode];
-const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
-const button = (action, symbol, label, style = '') =>
-    '<button class="' + style + '" data-action="' + action + '">' + icon(symbol) + label + '</button>';
-const pad = n => String(n).padStart(6, '0');
 function loadProgress() {
     try {
-        const saved = JSON.parse(localStorage.getItem(storage));
-        if (saved?.solo?.best && saved?.duo?.best) return saved;
-    } catch { /* Storage can be disabled in private tabs. */ }
-    const book = () => ({ level: 1, unlocked: 1, best: {} });
-    return { solo: book(), duo: book(), muted: false };
+        return readLog(JSON.parse(localStorage.getItem(storage)));
+    } catch {
+        return readLog();
+    }
 }
 const log = loadProgress();
 function save() {
+    $('#total span').textContent = allStars(log);
     try { localStorage.setItem(storage, JSON.stringify(log)); } catch { /* Retain in memory. */ }
 }
+$('#total span').textContent = allStars(log);
 
 let game, renderer, state = 'menu', lastTime, endTime = 0, frameId, currentPanel;
+let mapMode = 'solo', fromPause = false;
+let rewards, previousBest, lastWave;
 const joined = new Set();
-const art = {};
-const loadArt = key => {
-    const image = new Image();
-    image.src = 'assets/' + key + '.png';
-    art[key] = image;
-    return image.decode();
-};
-const planesLoaded = loadArt('planes').then(() => paintModes(art.planes));
-const loaded = Promise.all([planesLoaded, loadArt('pilots'), loadArt('galaxy'), loadArt('planets')])
-    .then(() => true, () => false);
+const art = {}, loadingArt = {};
+function loadArt(key) {
+    if (!loadingArt[key]) {
+        const image = new Image();
+        image.src = 'assets/' + key + '.png';
+        loadingArt[key] = image.decode().then(() => {
+            art[key] = image;
+            return true;
+        }, () => {
+            delete loadingArt[key];
+            return false;
+        });
+    }
+    return loadingArt[key];
+}
+
+async function refreshPlanes() {
+    if (!await loadArt('planes')) return;
+    if ((log.gear.aircraft !== 'classic' || currentPanel === 'gear') && !await loadArt('fleet')) return;
+    paintModes(art, log.gear);
+    for (const canvas of panel.querySelectorAll('[data-ship]')) {
+        paintPreview(canvas, art, { ...log.gear, aircraft: canvas.dataset.ship });
+    }
+}
+refreshPlanes();
+loadArt('galaxy');
+loadArt('planets');
 
 function audioUI() {
     for (const button of document.querySelectorAll('.sound')) {
@@ -67,6 +79,7 @@ function notify(text) {
 function dialog(kind, title, content) {
     input.reset();
     currentPanel = kind;
+    panel.dataset.view = kind;
     if (game) sound.scene('paused');
     panel.innerHTML = (kind === 'result' ? '' :
         '<button class="x" aria-label="Close" data-action="close">' + icon('close') + '</button>') +
@@ -91,68 +104,41 @@ function exit() {
     home.hidden = false;
     sound.scene('menu');
 }
-function guide() {
-    dialog('guide', 'How to play',
-        '<div class="instructions">' + icon('swipe') + '<div><h3>Solo Patrol</h3><p>Drag anywhere to steer. Your plane fires on its own. Lift to stop.</p></div></div>' +
-        '<div class="instructions">' + icon('pair') + '<div><h3>Twin Jets</h3><p>Play side by side. Nolan drags on the left, Saiya on the right. Both touch to start.</p></div></div>' +
-        '<div class="instructions">' + icon('zap') + '<div><h3>Lightning blast</h3><p>Stars charge your blast. Tap the bolt in solo play. Twin Jets fires it automatically.</p></div></div>' +
-        '<div class="instructions">' + icon('heart') + '<div><h3>Help your partner</h3><p>Pick up a heart to bring your partner back. Dodge pink shots and aim for the boss’s glowing engines.</p></div></div>' +
-        '<p class="keys">Keyboard · WASD for Nolan, arrows for Saiya. Space fires the solo blast.</p>' +
-        button('close', 'play', 'Got it!', 'primary'));
-}
 function pause() {
-    if (!game || panel.open || state === 'ending') return;
-    const wave = game.boss ? 'Boss' : 'Wave ' + game.wave + ' of ' + game.waves;
-    const world = worldFor(game.mode, game.level);
-    const place = world.stops?.[game.level - 1] || world.name;
-    dialog('pause', 'Paused', '<p>' + place + ' · Mission ' + game.level + ' · ' + wave + '</p>' +
-        '<div class="record">' + icon('star') + 'Best ' + pad(log[game.mode].best[game.level] || 0) + '</div>' +
-        button('close', 'play', 'Resume', 'primary') +
-        '<div id="actions">' + button('home', 'home', 'Home') + button('missions', 'map', 'Missions') +
-        button('sound', 'speaker', '', 'sound') + '</div>');
-}
-let fromPause = false;
-function missions() {
-    fromPause = currentPanel === 'pause';
-    const data = log[game.mode];
-    let list = '<div class="flight-log">';
-    let previous;
-    for (let i = 1; i <= missionCount; i++) {
-        const world = worldFor(game.mode, i);
-        if (world !== previous) {
-            list += '<h3>World ' + (previous ? 2 : 1) + ' · ' + world.name + '</h3>';
-            previous = world;
-        }
-        const locked = i > data.unlocked;
-        const destination = world.stops?.[i - 1];
-        list += '<button class="' + world.sky + '" data-action="mission" data-level="' + i + '" aria-current="' + (game.level === i) + '"' +
-            (locked ? ' disabled' : '') + '><b>' + i + '</b>' +
-            (destination ? '<span>' + destination + '</span>' : '') + '<small>' +
-            (locked ? icon('lock') + 'Locked' : icon('star') + pad(data.best[i] || 0)) + '</small></button>';
+    if (!game || panel.open || state === 'ending' || state === 'loading') return;
+    if (game.endless && state === 'playing') {
+        saveEndless(log, game);
+        save();
     }
-    dialog('missions', titles[game.mode], '<p>Choose a mission</p>' +
-        list + '</div><div id="actions">' + button('home', 'home', 'Home') + button('close', 'play', 'Back') + '</div>');
+    dialog('pause', 'Paused', pauseMenu(game, log[game.mode]));
 }
+
+function missions(mode, index = Math.floor((log[mode].level - 1) / 4)) {
+    if (currentPanel !== 'missions') fromPause = currentPanel === 'pause';
+    mapMode = mode;
+    dialog('missions', game ? modes[mode] : 'Missions', missionPicker(log, mode, index, !game));
+    const canvas = $('.destination canvas');
+    loadArt(index ? 'bosses' : 'planes').then(loaded => {
+        if (loaded && canvas.isConnected) paintBoss(canvas, art, index);
+    });
+}
+
+function hangar(page) {
+    const scroll = currentPanel === 'gear' ? panel.scrollTop : 0;
+    dialog('gear', 'Hangar', hangarMenu(log, page));
+    panel.scrollTop = scroll;
+    refreshPlanes();
+}
+
 function result() {
-    const data = log[game.mode], win = game.status === 'won', last = game.level === missionCount;
-    const title = win ? last ? 'Sky champions!' : 'Mission complete!' : 'Try again!';
-    dialog('result', title,
-        '<div class="stats">' + icon('star') + game.stars + ' stars · ' + game.kills + ' drones</div>' +
-        '<div class="score-big">' + pad(game.score) + '</div><p>Best ' + pad(data.best[game.level]) + '</p>' +
-        (win && !last ? button('next', 'play', 'Mission ' + (game.level + 1), 'primary') :
-            button('again', 'retry', win ? 'Fly again' : 'Retry mission', 'primary')) +
-        '<div id="actions">' + button('home', 'home', 'Home') + button('missions', 'map', 'Missions') +
-        (win && !last ? button('again', 'retry', 'Replay') : '') + '</div>');
+    const win = game.status === 'won', last = game.level === missionCount;
+    const title = game.endless ? 'Flight complete!' : win ? last ? 'Sky champions!' : 'Mission complete!' : 'Try again!';
+    dialog('result', title, summary(game, log[game.mode], rewards, last, game.score > previousBest));
 }
 function finish() {
     state = 'ending';
     input.reset();
-    const data = log[game.mode];
-    if (game.status === 'won') {
-        data.level = Math.min(game.level + 1, missionCount);
-        data.unlocked = Math.max(data.unlocked, data.level);
-    }
-    data.best[game.level] = Math.max(game.score, data.best[game.level] || 0);
+    rewards = recordFlight(log, game);
     save();
     endTime = .95;
     notify('');
@@ -174,6 +160,7 @@ const input = controls(canvas, () => !panel.open && (state === 'ready' || state 
     if (joined.size < game.players.length) return;
     state = 'playing';
     hints.hidden = true;
+    if (game.mode === 'duo' && !log.linked) notify('Fly close for a team laser!');
     lastTime = undefined;
     sound.scene(game.mode);
     sound.play('start');
@@ -200,9 +187,14 @@ async function begin(mode, level) {
     dismiss();
     const loading = $('#loading');
     const timer = setTimeout(() => { loading.hidden = false; }, 170);
-    const world = worldFor(mode, level);
-    const success = await loaded && (art[world.sky]?.naturalWidth ||
-        await loadArt(world.sky).then(() => true, () => false));
+    const world = worldFor(level || 1);
+    const skyKey = scenery(world, mode);
+    const needed = ['planes', 'pilots', 'hazards', skyKey];
+    if (level <= 4) needed.push('planets');
+    if (!level || level > 4) needed.push('bosses');
+    if (log.gear.aircraft !== 'classic') needed.push('fleet');
+    if (!level) needed.push(...worlds.slice(1).map(w => scenery(w, mode)));
+    const success = (await Promise.all(needed.map(loadArt))).every(Boolean);
     clearTimeout(timer);
     loading.hidden = true;
     if (!success) {
@@ -212,19 +204,23 @@ async function begin(mode, level) {
         return;
     }
     const duo = mode === 'duo';
-    game = createGame(mode, level);
-    renderer = createScene(canvas, art, duo, world.sky);
-    log[mode].level = level;
-    save();
+    game = createGame(mode, level, log.gear);
+    mapMode = mode;
+    renderer = createScene(canvas, art, game, skyKey);
+    previousBest = game.endless ? log[mode].endless.score : log[mode].best[level] || 0;
+    lastWave = 0;
+    if (!game.endless) {
+        log[mode].level = level;
+        save();
+    }
     joined.clear();
     home.hidden = true;
     sky.hidden = false;
     sky.className = mode;
-    sky.setAttribute('aria-label', titles[mode]);
+    sky.setAttribute('aria-label', modes[mode] + (game.endless ? ' Endless' : ''));
     hints.hidden = false;
     hints.innerHTML = (duo ? ['Drag left side', 'Drag right side'] : ['Drag to fly']).map(label =>
         '<div class="hint">' + icon('swipe') + label + '</div>').join('');
-    mission.innerHTML = '<small>' + world.name + '</small>Mission ' + level;
     notify('');
     sound.scene(mode);
     state = 'ready';
@@ -241,6 +237,17 @@ function lives(el, hp) {
         '<svg class="' + (i >= hp ? 'empty' : '') + '"><use href="#heart"/></svg>').join('');
 }
 function hud() {
+    if (lastWave !== game.totalWaves) {
+        lastWave = game.totalWaves;
+        mission.innerHTML = '<small>' + worldFor(game.level).name + '</small>' +
+            (game.endless ? '∞ Wave ' + lastWave : 'Mission ' + game.level);
+        mission.parentElement.disabled = game.endless;
+        mission.parentElement.setAttribute('aria-label', game.endless ? 'Endless wave ' + lastWave : 'Choose mission');
+        if (game.endless && lastWave > 1) {
+            saveEndless(log, game);
+            save();
+        }
+    }
     const duo = game.mode === 'duo';
     if (score.textContent !== pad(game.score)) score.textContent = pad(game.score);
     if (!duo) {
@@ -264,13 +271,29 @@ function hud() {
 }
 
 const effects = { shoot: 'shot', hit: 'hit', kill: 'pop', break: 'pop', star: 'star', boost: 'boost', damage: 'damage',
-    shield: 'shield', heart: 'revive', block: 'shield', special: 'special', revive: 'revive', boss: 'boss' };
+    shield: 'shield', heart: 'revive', block: 'shield', special: 'special', revive: 'revive', boss: 'boss', team: 'special', clear: 'win', sector: 'start' };
 function react() {
     for (const event of game.events) {
         renderer.burst(event);
         if (event.type === 'boss') {
             sound.scene('boss');
-            notify('Aim for the engines!');
+            notify(worldFor(game.level).boss + '!');
+        }
+        if (event.type === 'team') {
+            notify('Team laser!');
+            if (!log.linked) { log.linked = true; save(); }
+        }
+        if (event.type === 'rescue' && !log.rescued) { log.rescued = true; save(); }
+        if (event.type === 'shield' && game.mode === 'duo' && !game.shieldTipShown) {
+            game.shieldTipShown = true;
+            notify('Shared shield!');
+        }
+        if (event.type === 'clear') notify('Boss defeated!');
+        if (event.type === 'sector') {
+            const world = worldFor(game.level);
+            renderer = createScene(canvas, art, game, scenery(world, game.mode));
+            sound.scene(game.mode);
+            notify(world.name);
         }
         if (event.type === 'open') notify('Hit the crystal!');
         if (event.type === 'special') notify(game.mode === 'duo' ? 'Team blast!' : 'Lightning!');
@@ -318,7 +341,7 @@ function special() {
 }
 function closePanel() {
     if (currentPanel === 'result') return exit();
-    if (currentPanel === 'missions' && state === 'ending') return result();
+    if (state === 'ending') return result();
     const returnToPause = currentPanel === 'missions' && fromPause;
     dismiss();
     if (returnToPause) pause();
@@ -334,7 +357,7 @@ bolt.addEventListener('pointerdown', event => {
 });
 document.addEventListener('click', event => {
     const target = event.target.closest('button[data-action]');
-    if (!target || target.disabled) return;
+    if (!target || target.disabled || state === 'loading') return;
     sound.unlock();
     const action = target.dataset.action;
     if (action !== 'sound' && action !== 'special') sound.play('tap');
@@ -347,14 +370,32 @@ document.addEventListener('click', event => {
             audioUI();
             save();
             break;
-        case 'guide': guide(); break;
+        case 'guide': dialog('guide', 'How to play', howTo()); break;
+        case 'endless':
+            dialog('endless', 'Endless', endlessMenu(log));
+            refreshPlanes();
+            break;
+        case 'survival': begin(target.dataset.id, 0); break;
+        case 'gear': hangar('gear'); break;
+        case 'page': hangar(target.dataset.id); break;
+        case 'equip':
+            if (equip(log, target.dataset.type, target.dataset.id)) {
+                save();
+                sound.play('star');
+                hangar('gear');
+            }
+            break;
         case 'solo': case 'duo': begin(action, log[action].level); break;
         case 'pause': pause(); break;
         case 'home': exit(); break;
         case 'close': closePanel(); break;
-        case 'missions': missions(); break;
-        case 'mission': begin(game.mode, Number(target.dataset.level)); break;
-        case 'again': begin(game.mode, game.level); break;
+        case 'missions': missions(game?.mode || mapMode); break;
+        case 'route': missions(target.dataset.id); break;
+        case 'world': missions(mapMode, Number(target.dataset.id)); break;
+        case 'mission':
+            if (Number(target.dataset.level) <= log[mapMode].unlocked) begin(mapMode, Number(target.dataset.level));
+            break;
+        case 'again': begin(game.mode, game.endless ? 0 : game.level); break;
         case 'next': begin(game.mode, game.level + 1); break;
         case 'special': special(); break;
         case 'reload': window.location.reload(); break;
