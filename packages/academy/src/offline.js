@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import academy from '../package.json';
 
-const buildId = document.documentElement.dataset.version;
-export const version = buildId ? 'v' + buildId.slice(0, 8) : '';
+export const version = 'v' + academy.version;
 const service = navigator.serviceWorker;
 const labels = {
     online: ['Online play only', '仅支持在线游玩'],
