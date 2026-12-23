@@ -10,10 +10,40 @@ python3 -m http.server 3188 --bind 127.0.0.1 --directory packages/sky-patrol
 
 Open [Sky Patrol](http://127.0.0.1:3188/) on the same computer. For two players on a shared iPad, use the Mac’s private Wi-Fi address in place of `127.0.0.1` in both the command and the link. Keep the server running while playing.
 
+Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, mission progression, boss fights, team abilities and Endless records.
+
 ## Controls
 
 * **Solo Patrol** — Drag anywhere to steer the shared plane. Lift to hold position. Collect stars to charge the lightning blast, then tap the bolt. On a keyboard, steer with WASD or the arrow keys and use Space to blast.
-* **Twin Jets** — Try landscape. Touch both sides to launch. Each player's drag stays assigned to its original side. Nolan flies on the left with WASD and Saiya on the right with the arrow keys. The team blast fires automatically. Grab a heart to revive a teammate sooner.
-* Both modes fire automatically. Dodge pink shots, destroy the boss's glowing engines, then aim for the crystal. Tap pause or press P to return home or replay a mission.
+* **Twin Jets** — Try landscape. Touch both sides to launch. Each player's drag stays assigned to its original side. Nolan flies on the left with WASD and Saiya on the right with the arrow keys. Fly close together for 1.25 seconds to fire a combined laser. The lightning blast fires automatically. A shield protects both jets for six seconds. Catch a heart to rescue a teammate before the eight-second revival timer runs out.
+* Both modes fire automatically. Dodge pink shots and marked lanes. Break the boss's two glowing targets, then aim for the crystal. Tap pause or press P to see your goals, resume or go home.
 
-Each mode has six missions. World 1 takes the pilots past Saturn, Earth, Mars and a black hole in missions 1–4. Missions 5 and 6 take place over the islands by day in Solo Patrol and by night in Twin Jets. The browser saves the selected mission, unlocked missions, best scores and sound setting locally for this address.
+## Missions
+
+Solo Patrol and Twin Jets each have 20 missions. The large home buttons continue the selected flight. Choose **Missions** to browse worlds, replay any unlocked mission or start at mission 1.
+
+| Missions | World | Hazard | Boss |
+| --- | --- | --- | --- |
+| 1–4 | Outer Space | Asteroids | Alien Mothership |
+| 5–8 | Tropical Islands | Floating mines | Giant Aircraft |
+| 9–12 | Volcano Valley | Lava columns | Fire Dragon |
+| 13–16 | Frozen Kingdom | Splitting ice clusters | Ice Robot |
+| 17–20 | Storm City | Lightning strikes | Storm Fortress |
+
+Earn a star for winning. On a winning flight, earn one more for collecting at least five stars and another for taking at most two hits solo or four hits as a team. Only your best rating per mission counts. Both campaigns contribute to a shared total of up to 120 stars.
+
+## Hangar
+
+Choose **Gear** to equip an aircraft, paint and weapon for both pilots. Aircraft and paint change appearance. Weapons change how the planes shoot. Stars unlock gear permanently and cost nothing to use.
+
+| Gear | Available at the start | Unlocks by star total |
+| --- | --- | --- |
+| Aircraft | Classic | Falcon at 4, Comet at 12 |
+| Paint | Original | Mint at 2, Rose at 9, Gold at 20 |
+| Weapon | Twin shot | Triple shot at 1, homing missiles at 7, laser at 15 |
+
+**Flight log** shows campaign ratings, scores, Endless records and eight achievements. The browser saves this progress, the selected mission, equipment and sound setting locally for this address. Earlier saves retain unlocked missions and scores. A previously cleared mission earns one star when the next mission was unlocked.
+
+## Endless
+
+Choose **Endless** on the home screen, then pick Solo Patrol or Twin Jets. Survive four waves and defeat the boss to enter the next world. Your score and lives carry over. Each lap uses new mission patterns, and the difficulty increases until it reaches a cap. Each mode saves its own best score, highest wave and most bosses defeated. Endless leaves campaign progress unchanged.
