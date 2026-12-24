@@ -2,6 +2,7 @@ import { createGame, fitGame, missionCount, step, useSpecial as blast } from './
 import { controls, move } from './controls.js';
 import { createScene, paintModes, paintBoss, paintPreview } from './art.js';
 import * as sound from './audio.js';
+import { setupOffline } from './offline.js';
 
 import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, equip, modes } from './progress.js';
 import { icon, button, pad, howTo, pauseMenu, missionPicker, endlessMenu, hangarMenu, summary } from './menus.js';
@@ -21,13 +22,22 @@ function loadProgress() {
     }
 }
 const log = loadProgress();
+let unsaved = false;
 function save() {
     $('#total span').textContent = allStars(log);
-    try { localStorage.setItem(storage, JSON.stringify(log)); } catch { /* Retain in memory. */ }
+    try {
+        localStorage.setItem(storage, JSON.stringify(log));
+        unsaved = false;
+    } catch {
+        unsaved = true;
+    }
 }
 $('#total span').textContent = allStars(log);
 
 let game, renderer, state = 'menu', lastTime, endTime = 0, frameId, currentPanel;
+const atMenu = () => state === 'menu' && !panel.open;
+const checkOffline = setupOffline(atMenu, () => !unsaved);
+panel.addEventListener('close', () => { if (atMenu()) checkOffline(); });
 let mapMode = 'solo', fromPause = false;
 let rewards, previousBest, lastWave;
 const joined = new Set();
@@ -97,12 +107,14 @@ function dismiss() {
 function exit() {
     cancelAnimationFrame(frameId);
     input.reset();
+    const closingPanel = panel.open;
     state = 'menu';
     dismiss();
     game = renderer = null;
     sky.hidden = true;
     home.hidden = false;
     sound.scene('menu');
+    if (!closingPanel) checkOffline();
 }
 function pause() {
     if (!game || panel.open || state === 'ending' || state === 'loading') return;

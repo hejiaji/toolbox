@@ -1,0 +1,14 @@
+{
+    "name": "NS Sky Patrol",
+    "short_name": "NS Sky Patrol",
+    "id": "./",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#09154b",
+    "theme_color": "#09154b",
+    "icons": [
+        { "src": "icons/sky-patrol-192.png", "type": "image/png", "sizes": "192x192" },
+        { "src": "icons/sky-patrol-512.png", "type": "image/png", "sizes": "512x512" }
+    ]
+}

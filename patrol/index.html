@@ -4,7 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
     <meta name="theme-color" content="#09154b">
+    <meta name="apple-mobile-web-app-title" content="NS Sky Patrol">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>NS Sky Patrol</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/sky-patrol-32.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/sky-patrol-152.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/sky-patrol-167.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/sky-patrol-180.png">
     <link rel="preload" href="assets/LilitaOne-Regular.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="assets/space-cover.png" as="image">
     <link rel="stylesheet" href="sky.css">
@@ -80,6 +88,7 @@
                 <button data-action="gear"><svg><use href="#hangarIcon"/></svg>Hangar<span id="total"><svg><use href="#star"/></svg><span>0</span></span></button>
                 <button data-action="endless"><svg><use href="#infinity"/></svg>Endless</button>
             </nav>
+            <div id="offline" role="status"></div>
         </section>
         <section id="sky" hidden>
             <canvas id="board" aria-label="Drag to fly. Your plane fires automatically."></canvas>
