@@ -209,7 +209,19 @@ function copyPublicFolder() {
     dereference: true,
     filter: file => file !== paths.appHtml,
   });
-  fs.copySync(path.join(paths.appSrc, 'sky-patrol'), path.join(paths.appBuild, 'patrol'), {
+  const patrol = path.join(paths.appBuild, 'patrol');
+  fs.copySync(path.join(paths.appSrc, 'sky-patrol'), patrol, {
     filter: file => !['README.md', 'cover.png'].includes(path.basename(file)),
   });
+
+  // Sky Patrol ships as static files outside webpack. Make even art-only releases
+  // update the service worker without invalidating other Toolbox games.
+  const revision = require('crypto').createHash('sha256');
+  for (const name of fs.readdirSync(patrol, { recursive: true }).sort()) {
+    const file = path.join(patrol, name);
+    if (fs.statSync(file).isFile()) revision.update(name).update(fs.readFileSync(file));
+  }
+  const worker = path.join(patrol, 'sw.js');
+  const stamp = `self.patrolRevision = '${revision.digest('hex').slice(0, 16)}';\n`;
+  fs.writeFileSync(worker, stamp + fs.readFileSync(worker, 'utf8'));
 }

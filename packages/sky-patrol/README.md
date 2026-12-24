@@ -12,6 +12,16 @@ Open [Sky Patrol](http://127.0.0.1:3188/) on the same computer. For two players 
 
 Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, mission progression, boss fights, team abilities and Endless records.
 
+## Offline play on iPad
+
+1. With Wi-Fi on, open [NS Sky Patrol](https://hejiaji.cn/toolbox/patrol/) in Safari.
+2. Tap **Share** and **Add to Home Screen**. Use **View More** if needed. Leave **Open as Web App** enabled if available, then tap **Add**.
+3. Open the Nolan and Saiya icon while still online. Keep the menu open until **Ready offline** appears below the buttons. Try switching to Airplane Mode, closing the game and reopening it from the icon.
+
+The game saves every world and both modes on the device. If setup is interrupted, reopen the icon when online. Clearing website data or losing the stored copy can require a fresh download. Use the same Home Screen icon for your local records.
+
+Offline installation requires HTTPS or localhost. The Mac's private HTTP preview is suitable for online touch testing only. The production build stamps `sw.js` with a revision of the game files so new releases download in the background and apply at the main menu. Keep the offline file list in `sw.js` in sync when adding assets.
+
 ## Controls
 
 * **Solo Patrol** — Drag anywhere to steer the shared plane. Lift to hold position. Collect stars to charge the lightning blast, then tap the bolt. On a keyboard, steer with WASD or the arrow keys and use Space to blast.
