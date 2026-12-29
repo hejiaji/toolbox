@@ -11,6 +11,8 @@ import { Sheets } from './Sheets';
 import { Adventure } from './Adventure';
 import { useMenuUpdates, version } from './offline';
 import { Arcade } from './Arcade';
+import { LetterTracks } from './LetterTracks';
+import { Connect } from './Connect';
 import { items } from './Buddy';
 import { Moment, HidingAnimal } from './Extras';
 import { animals, family, collect, finishTrip, openGift, equipItem } from './rewards';
@@ -66,8 +68,8 @@ export function Academy() {
     const world = worlds[station];
     const trip = round && trips[station + round.mode];
     const page = explored ? 'learn' : !round ? 'home' : round.finished ? 'finish' :
-        round.mode === 'find' ? 'arcade' : 'lesson';
-    const playing = page === 'lesson' || page === 'arcade';
+        round.mode !== 'find' ? 'lesson' : station === 0 ? 'tracks' : 'arcade';
+    const playing = !!round && !round.finished;
     const locked = playing && !!round.feedback;
     const turn = playing ? round.turn : undefined;
     const scoring = state.players[turn ?? active];
@@ -263,15 +265,18 @@ export function Academy() {
         else start(round.mode, Math.min(station + 1, worlds.length - 1));
     }
 
-    function choose(chosen) {
+    function choose(chosen, upper) {
         if (locked || round.missed.includes(chosen)) return;
-        const { mode, letter } = round;
+        const { mode } = round;
+        const letter = mode === 'pair' ? upper : round.letter;
         const next = window.structuredClone(state);
         const p = next.players[turn ?? active];
         const journey = (together ? next.shared : p.trips)[station + mode];
+        const deck = journey.deck;
         const unlock = !cleared(player, station);
         const complete = mode !== 'add' && chosen === letter && collect(p, letter);
-        const result = answer(p, journey, chosen);
+        const result = answer(p, journey, chosen, letter);
+        if (!result) return;
         const last = result === 'finish';
         if (last) {
             for (const child of together ? next.players : [p]) {
@@ -281,8 +286,10 @@ export function Academy() {
         save(next);
         play(result);
         if (result === 'retry') {
-            setRound({ ...round, missed: [...round.missed, chosen] });
-            const hint = journey.misses >= 2;
+            // The same lowercase letter can still be linked to a different capital.
+            const keepAll = mode === 'pair';
+            setRound({ ...round, deck, letter, missed: keepAll ? [] : [...round.missed, chosen] });
+            const hint = !keepAll && journey.misses >= 2;
             react(hint ? 'hint' : 'sad');
             const retry = t('Try again!', '别急，再试试。');
             if (hint) speak(lang, ['hint'], t('Tap the glowing one.', '试试发光的那个！'), .66);
@@ -295,12 +302,13 @@ export function Academy() {
         if (!complete && mode === 'picture' && family.includes(letter)) familyMoment(letter);
         else react(last || complete ? 'win' : result);
         const { keys, text } = compliment(mode, letter, journey, t);
-        const duration = speak(lang, keys, text);
-        setRound({ ...round, feedback: text, last, unlock });
-        const delay = mode === 'add' ? 2700 : last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
+        const linked = mode === 'pair' && !last;
+        const duration = linked ? 0 : speak(lang, keys, text);
+        setRound({ ...round, deck, letter, feedback: text, last, unlock });
+        const delay = linked ? 620 : mode === 'add' ? 2700 : last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
         timer.current = setTimeout(() => {
             if (!last) return ask(p, journey, mode, station);
-            const finished = { ...round, finished: true, unlock };
+            const finished = { ...round, deck, finished: true, unlock };
             setRound(finished);
             narrate(lang, finished);
         }, Math.max(delay, duration + 260));
@@ -328,6 +336,10 @@ export function Academy() {
     function repeat() {
         if (!sound) toggleSound();
         else if (!locked) narrate(lang, round);
+    }
+
+    function hearLetter(letter) {
+        speak(lang, ['letter' + letter], letter);
     }
 
     if (running) return <Adventure state={state} save={save} t={t} together={together}
@@ -395,11 +407,19 @@ export function Academy() {
             </>}
             {page === 'learn' && <Learn explored={explored} t={t} sound={sound} onLearn={learn}
                 onSong={song} onExample={letter => sound ? example(lang, letter) : toggleSound()} />}
-            {page === 'lesson' && <Lesson key={round.index} round={round} trip={trip} t={t}
+            {page === 'lesson' && round.mode === 'pair' && <Connect round={round} t={t}
+                onListen={hearLetter} onChoose={choose} paused={!!sheet} onRepeat={letter => {
+                    if (!letter) return repeat();
+                    if (!sound) toggleSound();
+                    hearLetter(letter);
+                }} />}
+            {page === 'lesson' && round.mode !== 'pair' && <Lesson key={round.index} round={round} trip={trip} t={t}
                 onRepeat={repeat} onChoose={choose} onCount={n => {
                     play('tap');
                     speak(lang, [], String(n));
                 }} />}
+            {page === 'tracks' && <LetterTracks key={round.index} round={round} t={t}
+                onChoose={choose} onRepeat={repeat} paused={!!sheet}/>}
             {page === 'arcade' && <Arcade world={station} round={round} t={t}
                 onChoose={choose} onRepeat={repeat} paused={!!sheet}/>}
             {page === 'finish' && <Finish round={round} together={together} name={name} trip={trip} t={t}

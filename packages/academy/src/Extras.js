@@ -14,7 +14,9 @@ export function HuntPicker({ trips, t, onStart, together }) {
                 const trip = trips[i + 'find'];
                 return <button key={name} onClick={() => onStart('find', i)}>
                     <span className="scene" style={{ backgroundImage: 'url(' + name.toLowerCase() + '.svg)' }}>
-                        <Picture letter={'AFLMQR'[i]} />
+                        {i === 0 ? <svg viewBox="0 0 230 172" aria-hidden="true">
+                            <image href="engine.svg" width="230" height="172"/>
+                        </svg> : <Picture letter={'AFLMQR'[i]} />}
                         {trip?.completed > 0 && <Icon name="check"/>}
                     </span>
                     <span>{arcadeName(i, t)}</span>

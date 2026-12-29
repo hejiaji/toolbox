@@ -11,7 +11,7 @@ export const worlds = [
 
 export const modes = [
     { id: 'find', name: 'Letter hunt' },
-    { id: 'pair', name: 'Match Aa' },
+    { id: 'pair', name: 'Connect Aa' },
     { id: 'picture', name: 'Picture ABC' },
     { id: 'gap', name: 'Fill the gap' },
 ];
@@ -71,10 +71,11 @@ export function migrateHunts(state) {
     return state;
 }
 
-function shuffle(letters) {
+function shuffle(letters, cycle = false) {
     const bag = [...letters];
     for (let i = bag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        // A single cycle (Sattolo's shuffle) keeps matching letters off the same row.
+        const j = Math.floor(Math.random() * (cycle ? i : i + 1));
         [bag[j], bag[i]] = [bag[i], bag[j]];
     }
     return bag;
@@ -117,6 +118,8 @@ export function board(player, mode, world = player.world, trips = player.trips) 
         trip.gold = 1 + Math.floor(Math.random() * (trip.deck.length - 1));
         trip.earned = 0;
     }
+    // Keep the rows fixed across turns and reloads, including older quiz saves.
+    if (mode === 'pair') trip.lower ??= shuffle([...trip.deck].sort(), true);
     return trip;
 }
 
@@ -129,6 +132,7 @@ export function question(player, trip, mode, world = player.world) {
         return { left, right: sum - left, sum, options };
     }
     const letter = trip.deck[trip.index];
+    if (mode === 'pair') return { letter, lower: trip.lower };
     const first = Math.max(0, Math.min(alphabet.length - 3, alphabet.indexOf(letter) - 1));
     const sequence = alphabet.slice(first, first + 3);
     const pool = [...worlds[world].letters].filter(l => (
@@ -138,8 +142,18 @@ export function question(player, trip, mode, world = player.world) {
     return { letter, options, sequence };
 }
 
-export function answer(player, trip, chosen) {
-    const target = trip.deck[trip.index];
+export function answer(player, trip, chosen, target = trip.deck[trip.index]) {
+    let firstTry = !trip.misses;
+    if (trip.lower) {
+        const row = trip.deck.indexOf(target, trip.index);
+        if (row < 0 || !trip.deck.includes(chosen, trip.index)) return;
+        // A child can switch letters after a miss. Keep first-try credit per
+        // child and capital, while the streak still counts consecutive turns.
+        const turn = trip.first === undefined ? 0 : (trip.first + trip.index) % 2;
+        if (trip.misses) (trip.retries ??= {})[turn + trip.deck[trip.index]] = true;
+        firstTry = !trip.retries?.[turn + target];
+        [trip.deck[trip.index], trip.deck[row]] = [target, trip.deck[trip.index]];
+    }
     const record = typeof target === 'number' ? null : (player.letters[target] ??= { run: 0, hits: 0 });
     if (chosen !== target) {
         trip.misses++;
@@ -147,8 +161,8 @@ export function answer(player, trip, chosen) {
         if (record) record.run = 0;
         return 'retry';
     }
-    if (!trip.misses) {
-        trip.streak++;
+    if (!trip.misses) trip.streak++;
+    if (firstTry) {
         if (record) {
             record.run++;
             record.hits++;
@@ -164,6 +178,8 @@ export function answer(player, trip, chosen) {
         trip.completed++;
         delete trip.deck;
         delete trip.left;
+        delete trip.lower;
+        delete trip.retries;
         return 'finish';
     }
     return trip.streak === 5 ? 'dance' : 'happy';

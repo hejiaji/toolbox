@@ -1,14 +1,17 @@
 import { alphabet } from './lessons';
 import { words } from './pictures';
 
-export const activities = { find: '找找字母', pair: '大小写配对', picture: '字母找图', gap: '补全字母' };
+export const activities = { find: '找找字母', pair: '大小写连线', picture: '字母找图', gap: '补全字母' };
 export const meanings = {
     A: '苹果', B: '熊', C: '猫', D: '狗', E: '大象', F: '鱼', G: '葡萄', H: '帽子', I: '冰淇淋',
     J: '杰瑞米', K: '风筝', L: '狮子', M: '月亮', N: '诺伦', O: '橙子', P: '企鹅', Q: '女王',
     R: '彩虹', S: '赛亚', T: '乌龟', U: '雨伞', V: '小提琴', W: '鲸鱼', X: '木琴', Y: '悠悠球', Z: '斑马',
 };
 
-export function promptFor({ mode, letter, options, sequence, left, right }, t) {
+export function promptFor({ mode, world, letter, options, sequence, left, right }, t) {
+    if (mode === 'find' && world === 0) {
+        return { keys: ['letter' + letter], text: letter, prompt: t('Drag the train to write', '拖动火车写字母') };
+    }
     if (mode === 'add') {
         return {
             keys: [],
@@ -25,7 +28,7 @@ export function promptFor({ mode, letter, options, sequence, left, right }, t) {
             `${sequence[0]} 和 ${sequence[2]} 中间是哪个字母？`;
         text = t(`Which letter is missing? ${line}.`, missing);
     } else if (mode === 'pair') {
-        prompt = t('Find the little', '找出小写字母');
+        prompt = t('Connect the pairs', '大小写连线');
         text = t(`Find the lowercase letter ${letter}.`, `小写的 ${letter} 在哪里？`);
     } else if (mode === 'picture') {
         prompt = t('What starts with', '首字母是');

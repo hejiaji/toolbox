@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Icon, Picture } from './Artwork';
 
 const games = [
-    ['Apple Catch', '接苹果', 'Catch the apple', '移动篮子接苹果'],
+    ['Letter Tracks', '字母轨道'],
     ['Bubble Pop', '戳泡泡', 'Pop the bubble', '戳破泡泡'],
     ['Animal Rescue', '营救动物', 'Unlock the cage', '用钥匙打开笼子'],
     ['Rocket Adventure', '火箭冒险', 'Fly through', '驾驶火箭穿过'],
@@ -18,31 +18,6 @@ export function arcadeName(world, t) {
 function Letter({ children, y = 106, size = 78, dark }) {
     return <text x="80" y={y} fontSize={size} textAnchor="middle" fill={dark ? '#173b77' : '#fffef3'}
         stroke={dark ? '#fffef3' : '#302653'} strokeWidth={size * .088} paintOrder="stroke">{children}</text>;
-}
-
-function Apple({ letter }) {
-    return <svg viewBox="0 0 160 160">
-        <path d="M77 51Q84 25 68 12" fill="none" stroke="#753b1d" strokeWidth="10"/>
-        <path d="M81 40Q80 4 126 9Q121 43 81 40" fill="#9fe644" stroke="#237e39" strokeWidth="5"/>
-        <path d="M80 45C16 11 -1 91 38 138Q55 155 80 144Q105 155 122 138C161 91 144 11 80 45Z"
-            fill="#ff4752" stroke="#a91a39" strokeWidth="6"/>
-        <path d="M27 99Q42 134 80 125Q118 134 133 99Q123 155 80 141Q37 155 27 99" fill="#db2343"/>
-        <path d="M35 73Q38 56 55 53" fill="none" stroke="#ffc1b0" strokeWidth="9"/>
-        <Letter y={118} size={72}>{letter}</Letter>
-    </svg>;
-}
-
-function Basket() {
-    return <svg viewBox="0 0 180 94" fill="#ffc65b" stroke="#7c391f" strokeWidth="5">
-        <path d="M17 14H163L149 77Q147 89 135 89H45Q33 89 31 77Z" fill="#e68b30"/>
-        <path d="M26 37H154L151 51H29ZM31 64H149L144 78H36Z" stroke="none"/>
-        <path d="M47 25L57 87M76 25L79 87M104 25L101 87M133 25L123 87" fill="none" stroke="#9d5020" strokeWidth="7"/>
-        <rect x="5" y="5" width="170" height="23" rx="11"/>
-        <path d="M18 12H128M141 12H157" stroke="#fff4ae"/>
-        <circle cx="90" cy="52" r="24" fill="#fff8ce" stroke="#b95821"/>
-        <path d="M77 49Q80 42 90 47Q100 42 103 49Q108 60 96 66H84Q72 60 77 49" fill="#f04c3b" stroke="none"/>
-        <path d="M88 43Q89 32 100 35Q98 43 88 43" fill="#35975b" stroke="none"/>
-    </svg>;
 }
 
 function Portal({ letter }) {
@@ -139,24 +114,16 @@ function Chest({ letter }) {
     </svg>;
 }
 
-// An entire lane can be tapped or focused. Dragging is an alternate way to steer
-// the basket/rocket or carry a key. No choice is committed until the finger lifts.
+// Dragging is an alternate way to fly or carry a key.
 function useControls(world, round, onChoose, locked) {
     const drag = useRef();
     const rider = useRef();
-    const apple = useRef();
-    const steering = world === 0 || world === 3;
+    const steering = world === 3;
     const { options, missed } = round;
 
     function select(letter) {
         if (locked || missed.includes(letter)) return;
         if (steering) rider.current.style.left = (options.indexOf(letter) + .5) * 100 / options.length + '%';
-        if (world === 0 && letter === round.letter) {
-            // Catch from this apple's current height, even halfway through a fall.
-            const lane = apple.current.parentElement.getBoundingClientRect();
-            const offset = apple.current.getBoundingClientRect().top - lane.top;
-            apple.current.style.setProperty('--fall-from', offset + 'px');
-        }
         onChoose(letter);
     }
 
@@ -206,12 +173,12 @@ function useControls(world, round, onChoose, locked) {
         }
     }
 
-    return { rider, apple, select, events: { onPointerDown: start, onPointerMove: move, onPointerUp: release, onPointerCancel: release } };
+    return { rider, select, events: { onPointerDown: start, onPointerMove: move, onPointerUp: release, onPointerCancel: release } };
 }
 
 const colors = ['#eb3e62', '#3a8afb', '#13c487', '#9c64ec', '#ff9b28', '#13acc9'];
 const animals = 'LEZBDPT';
-const themes = ['orchard', 'bubbles', 'rescue', 'orbit', 'treasure', 'balloons'];
+const themes = [null, 'bubbles', 'rescue', 'orbit', 'treasure', 'balloons'];
 
 // Moving the balloons between trips keeps the sequence a letter challenge.
 // Using the deck itself as the seed preserves their positions on resume.
@@ -226,7 +193,6 @@ function balloons(deck) {
 
 function Target({ world, letter, index, step }) {
     switch (world) {
-        case 0: return <Apple letter={letter}/>;
         case 1: return <Bubble letter={letter}/>;
         case 2: return <Cage letter={letter} animal={animals[(index + step) % animals.length]}/>;
         case 3: return <Portal letter={letter}/>;
@@ -238,13 +204,12 @@ function Target({ world, letter, index, step }) {
 export function Arcade({ world, round, t, onChoose, onRepeat, paused }) {
     const { letter, feedback, missed, options, deck, index, golden } = round;
     const locked = paused || Boolean(feedback);
-    const { rider, apple, select, events } = useControls(world, round, onChoose, locked);
+    const { rider, select, events } = useControls(world, round, onChoose, locked);
     const [, , prompt, zh] = games[world];
     const targets = world === 5 ? balloons(deck) : options;
     const hint = missed.length >= 2;
     const action = hint ? t('Follow the glow!', '试试发光的那个！') : t(prompt, zh);
-    const guide = world === 0 ? t('Slide the basket or tap an apple', '拖动篮子或轻点苹果') :
-        world === 2 ? t('Drag the key or tap a lock', '拖动钥匙或轻点锁') :
+    const guide = world === 2 ? t('Drag the key or tap a lock', '拖动钥匙或轻点锁') :
         world === 3 ? t('Steer the rocket or tap a ring', '拖动火箭或轻点光环') :
         world === 4 ? t('Drag a key to the chest or tap it', '拖动钥匙到宝箱或轻点钥匙') : null;
 
@@ -266,15 +231,13 @@ export function Arcade({ world, round, t, onChoose, onRepeat, paused }) {
                         className="ac-lane" aria-label={l} aria-hidden={popped || undefined} data-state={state} data-option={l}
                         data-key={world === 4 && !wrong ? l : undefined}
                         style={{ '--offset': -i * .69 + 's' }} disabled={locked || wrong || popped} onClick={() => select(l)}>
-                        <span className="ac-item" aria-hidden="true" ref={world === 0 && right ? apple : null}>
+                        <span className="ac-item" aria-hidden="true">
                             <Target world={world} letter={l} index={i} step={index}/>
                         </span>
                     </button>;
                 })}
             </div>
-            {(world === 0 || world === 3) && <div className="ac-rider" ref={rider} aria-hidden="true">
-                {world === 0 ? <Basket/> : <Rocket/>}
-            </div>}
+            {world === 3 && <div className="ac-rider" ref={rider} aria-hidden="true"><Rocket/></div>}
             {world === 2 && <div className="ac-tool" aria-hidden="true" data-key={letter}><Key letter={letter}/></div>}
             {world === 4 && <div className="ac-tool" aria-hidden="true"><Chest letter={letter}/></div>}
         </div>

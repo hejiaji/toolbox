@@ -215,7 +215,7 @@ export function Lesson({ round, trip, t, onRepeat, onChoose, onCount }) {
                     {drawing ? <>
                         <Picture letter={l} /><span lang="en">{words[l]}</span>
                         {t(null, <small>{meanings[l]}</small>)}
-                    </> : mode === 'pair' ? l.toLowerCase() : l}
+                    </> : l}
                 </button>;
             })}
         </div>
