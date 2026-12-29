@@ -38,13 +38,19 @@ export function Avatar({ index }) {
     </svg>;
 }
 
-export function Logo({ zh = false }) {
-    const letters = <><text x="163" y="147" transform="rotate(-10 163 100)">A</text>
-        <text x="280" y="135" transform="rotate(1 280 100)">B</text>
-        <text x="396" y="147" transform="rotate(10 396 100)">C</text></>;
+export function Logo({ zh = false, subject = 'abc' }) {
+    const academy = subject === 'academy';
+    const math = subject === 'math';
+    const label = math ? '123' : 'ABC';
+    const letters = academy ? <>
+        <text x="219" y="136" transform="rotate(-7 219 100)">N</text>
+        <text x="346" y="136" transform="rotate(7 346 100)">S</text>
+    </> : <><text x="163" y="147" transform="rotate(-10 163 100)">{label[0]}</text>
+        <text x="280" y="135" transform="rotate(1 280 100)">{label[1]}</text>
+        <text x="396" y="147" transform="rotate(10 396 100)">{label[2]}</text></>;
     const title = <><path id="ribbon" d="M53 161L101 155 97 210 36 221 55 190 31 167ZM507 161L459 155 463 210 524 221 505 190 529 167Z"/>
         <path id="banner" d="M79 157Q79 145 93 142Q280 109 467 142Q481 145 481 157L470 226Q469 237 454 234Q280 202 106 234Q91 237 90 226Z"/></>;
-    return <svg viewBox="0 0 560 263" aria-hidden="true" className="wordmark" strokeLinejoin="round" textAnchor="middle">
+    return <svg viewBox={academy ? '0 -66 560 329' : '0 0 560 263'} aria-hidden="true" className="wordmark" strokeLinejoin="round" textAnchor="middle">
       <defs>
         <linearGradient id="sign" x2="0" y2="1"><stop stopColor="#158df0"/><stop offset=".55" stopColor="#1464d6"/><stop offset="1" stopColor="#253aad"/></linearGradient>
         <path id="arch" d="M90 219Q280 184 470 219"/>
@@ -58,17 +64,34 @@ export function Logo({ zh = false }) {
       <g fill="#143664" stroke="#143664" strokeWidth="33" transform="translate(0 6)"><use href="#abc"/></g>
       <use href="#abc" stroke="#fffced" strokeWidth="24" fill="#fffced"/>
       <g fontSize="190" className="majors" transform="translate(0 4)">{letters}</g>
+      {academy && <g transform="translate(194 -13) rotate(-15)" strokeWidth="6" stroke="#142c65">
+        <path d="M-55-9V31Q0 13 55 31V-9" fill="#293fa2"/>
+        <path d="M-94-10L0-40 94-10 0 19Z" fill="#4163cd"/>
+        <path d="M-72-12L0-34 55-16" fill="none" strokeWidth="4" stroke="#8dafff"/>
+        <path d="M0-11L-74-5V36" fill="none" stroke="#ffe464" strokeLinecap="round"/>
+        <path d="M-81 36Q-74 22-67 36L-62 60H-86Z" fill="#ffc539" strokeWidth="4"/>
+        <ellipse cy="-10" rx="12" ry="7" fill="#ffdb38" strokeWidth="4"/>
+      </g>}
       <g stroke="#13386b" strokeWidth="17" fill="#13386b" transform="translate(0 4)">{title}</g>
       <use href="#ribbon" fill="#15439d" stroke="#fffdeb" strokeWidth="6"/>
       <use href="#banner" fill="url(#sign)" stroke="#fffdeb" strokeWidth="7"/>
       <path d="M93 157Q280 121 467 157" fill="none" stroke="#53c6ff" strokeWidth="5" strokeLinecap="round"/>
       {zh
-        ? <text fill="white" fontFamily="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Heiti SC', sans-serif" fontWeight="900" fontSize="62" letterSpacing="12" transform="translate(6 -5)" stroke="#143687" strokeWidth="6" paintOrder="stroke"><textPath href="#arch" startOffset="50%">字母列车</textPath></text>
-        : <text fill="white" fontSize="79" letterSpacing="3" stroke="#143687" strokeWidth="8" paintOrder="stroke"><textPath href="#arch" startOffset="50%">EXPRESS</textPath></text>}
+        ? <text fill="white" fontFamily="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Heiti SC', sans-serif" fontWeight="900" fontSize="62" letterSpacing="12" transform="translate(6 -5)" stroke="#143687" strokeWidth="6" paintOrder="stroke"><textPath href="#arch" startOffset="50%">{academy ? '快乐学院' : math ? '数学列车' : '字母列车'}</textPath></text>
+        : <text fill="white" fontSize={academy ? 74 : 79} letterSpacing="3" stroke="#143687" strokeWidth="8" paintOrder="stroke"><textPath href="#arch" startOffset="50%">{academy ? 'ACADEMY' : math ? 'MATH' : 'EXPRESS'}</textPath></text>}
     </svg>;
 }
 
 const symbols = {
+    add: <g transform="rotate(-7 53 53)">
+        <rect x="12" y="6" width="82" height="94" rx="15" fill="#297bbd"/>
+        <rect x="12" y="3" width="82" height="89" rx="15" fill="#75dcff"/>
+        <rect x="21" y="13" width="64" height="32" rx="7" fill="#fffdee"/>
+        <text x="53" y="38" fontSize="29" fill="#214179" stroke="none">1+1</text>
+        <rect x="21" y="54" width="28" height="27" rx="7" fill="#ffcc3c" stroke="#bc6b0b" strokeWidth="3"/>
+        <rect x="57" y="54" width="28" height="27" rx="7" fill="#fe647d" stroke="#b63460" strokeWidth="3"/>
+        <path d="M28 67H42M35 60V74M64 64H78M64 71H78" stroke="white" strokeWidth="5"/>
+    </g>,
     learn: <g transform="rotate(-6 52 56)">
         <path d="M4 21Q26 13 53 26Q79 13 102 21V94Q75 87 53 100Q29 87 4 94Z" fill="#4392fa" />
         <path d="M9 13Q31 7 53 19Q77 7 97 13V83Q77 77 53 89Q31 77 9 83Z" fill="#fffbe2" />

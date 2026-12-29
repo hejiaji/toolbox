@@ -26,7 +26,7 @@ const TOOL_ITEMS = [
         path: "/academy",
         href: process.env.NODE_ENV === "development" ? `${process.env.PUBLIC_URL}/academy/` : "/academy/",
         title: "NS Academy",
-        description: "Ride the ABC Express with Silas and Nolan. Learn letters and words in English and Mandarin.",
+        description: "Sing the ABCs, learn words and practise addition with Silas and Nolan in English and Mandarin.",
         tag: "Learning game",
         accent: "#0284c7",
         emoji: "🚂",

@@ -16,12 +16,23 @@ export const modes = [
     { id: 'gap', name: 'Fill the gap' },
 ];
 
+// The addition path starts at 1 + 1 regardless of the selected ABC station.
+// Only stars, gifts and station rewards are shared between the two subjects.
+export const countingPictures = 'AFOMKI';
+export const sumLimit = world => 5 + world;
+
+export function mathStation(trips) {
+    const index = worlds.findIndex((_, i) => !trips[i + 'add']?.completed);
+    return index < 0 ? worlds.length - 1 : index;
+}
+
 export function newPlayer() {
     return { world: 0, outfit: 0, stars: 0, trips: {}, letters: {} };
 }
 
 export function cleared(player, world) {
-    return player.teamWins?.includes(world) || modes.some(({ id }) => player.trips[world + id]?.completed);
+    return player.teamWins?.includes(world) || player.trips[world + 'add']?.completed ||
+        modes.some(({ id }) => player.trips[world + id]?.completed);
 }
 
 export function unlocked(player, world) {
@@ -69,12 +80,32 @@ function shuffle(letters) {
     return bag;
 }
 
+// Start with a pair of apples. Each station introduces one larger total,
+// using at most five objects on either side so both groups fit on screen.
+function additionDeck(world, replay) {
+    if (world === 0 && !replay) return [[1, 1], [1, 2], [2, 2], [3, 1], [2, 3]];
+    const largest = sumLimit(world);
+    const pool = [];
+    for (let left = 1; left <= 5; left++) {
+        for (let right = 1; right <= 5; right++) {
+            if (left + right >= largest - 4 && left + right <= largest) pool.push([left, right]);
+        }
+    }
+    const pairs = shuffle(pool);
+    const last = pairs.splice(pairs.findIndex(([a, b]) => a + b === largest), 1)[0];
+    return [...pairs.slice(0, 4), last];
+}
+
 // A trip can be resumed independently for every activity at each station.
 export function board(player, mode, world = player.world, trips = player.trips) {
     const trip = trips[world + mode] ??= { completed: 0 };
     if (!trip.deck) {
         const { letters } = worlds[world];
-        if (letters === alphabet) {
+        if (mode === 'add') {
+            const pairs = additionDeck(world, trip.completed);
+            trip.deck = pairs.map(([a, b]) => a + b);
+            trip.left = pairs.map(([a]) => a);
+        } else if (letters === alphabet) {
             // Prioritize letters still needing practice, then less familiar ones.
             const priority = l => player.letters[l]?.run ?? 0;
             trip.deck = shuffle(letters).sort((a, b) => priority(a) - priority(b)).slice(0, 6);
@@ -90,6 +121,13 @@ export function board(player, mode, world = player.world, trips = player.trips) 
 }
 
 export function question(player, trip, mode, world = player.world) {
+    if (mode === 'add') {
+        const sum = trip.deck[trip.index];
+        const left = trip.left[trip.index];
+        const nearby = [sum - 1, sum + 1, sum - 2, sum + 2].filter(n => n > 0 && n <= 10);
+        const options = shuffle([sum, ...shuffle(nearby).slice(0, 2)]);
+        return { left, right: sum - left, sum, options };
+    }
     const letter = trip.deck[trip.index];
     const first = Math.max(0, Math.min(alphabet.length - 3, alphabet.indexOf(letter) - 1));
     const sequence = alphabet.slice(first, first + 3);
@@ -101,17 +139,22 @@ export function question(player, trip, mode, world = player.world) {
 }
 
 export function answer(player, trip, chosen) {
-    const letter = trip.deck[trip.index];
-    const record = player.letters[letter] ??= { run: 0, hits: 0 };
-    if (chosen !== letter) {
+    const target = trip.deck[trip.index];
+    const record = typeof target === 'number' ? null : (player.letters[target] ??= { run: 0, hits: 0 });
+    if (chosen !== target) {
         trip.misses++;
-        trip.streak = record.run = 0;
+        trip.streak = 0;
+        if (record) record.run = 0;
         return 'retry';
     }
     if (!trip.misses) {
         trip.streak++;
-        record.run++;
-        record.hits++;
+        if (record) {
+            record.run++;
+            record.hits++;
+        } else {
+            player.additionHits = (player.additionHits || 0) + 1;
+        }
     }
     trip.misses = 0;
     const stars = trip.index === trip.gold ? 2 : 1;
@@ -120,6 +163,7 @@ export function answer(player, trip, chosen) {
     if (++trip.index === trip.deck.length) {
         trip.completed++;
         delete trip.deck;
+        delete trip.left;
         return 'finish';
     }
     return trip.streak === 5 ? 'dance' : 'happy';

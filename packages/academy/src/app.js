@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { characters } from './characters/character';
-import { alphabet, worlds, newPlayer, board, question, answer, cleared, migrateHunts } from './lessons';
+import { alphabet, worlds, newPlayer, board, question, answer, cleared, migrateHunts, mathStation } from './lessons';
 import { place, starsLabel } from './labels';
 import { words } from './pictures';
 import { promptFor, compliment, wordExample } from './prompts';
-import { speak, stop, setSound, play, wake } from './sound';
+import { speak, stop, setSound, play, playAlphabet, wake } from './sound';
 import { Cast, Train, Avatar, Icon } from './Artwork';
-import { Lobby, Learn, Lesson, Finish, Confetti } from './Activities';
+import { Subjects, Lobby, MathLobby, Learn, Lesson, Finish, Confetti } from './Activities';
 import { Sheets } from './Sheets';
 import { Adventure } from './Adventure';
 import { useMenuUpdates, version } from './offline';
@@ -37,7 +37,7 @@ function narrate(lang, round) {
     }
     const { keys, text } = promptFor(round, t);
     if (turn !== undefined) {
-        return speak(lang, ['turn' + turn, ...keys], characters[turn].label + '! ' + text);
+        return speak(lang, keys.length ? ['turn' + turn, ...keys] : [], characters[turn].label + '! ' + text);
     }
     return speak(lang, keys, text);
 }
@@ -46,6 +46,7 @@ export function Academy() {
     const [state, setState] = useState(load);
     const [saved, setSaved] = useState(true);
     const [sheet, setSheet] = useState(null);
+    const [subject, setSubject] = useState(null);
     const [round, setRound] = useState(null);
     // Free play is independent of the saved trips. The most recent letter comes last.
     const [explored, setExplored] = useState('');
@@ -59,9 +60,10 @@ export function Academy() {
     const t = translate(lang);
     const player = state.players[active];
     const name = characters[active].label;
-    const station = round?.world ?? player.world;
-    const world = worlds[station];
     const trips = together ? state.shared || {} : player.trips;
+    const math = subject === 'math';
+    const station = round?.world ?? (math ? mathStation(trips) : player.world);
+    const world = worlds[station];
     const trip = round && trips[station + round.mode];
     const page = explored ? 'learn' : !round ? 'home' : round.finished ? 'finish' :
         round.mode === 'find' ? 'arcade' : 'lesson';
@@ -76,8 +78,9 @@ export function Academy() {
     useMenuUpdates(page === 'home' && !running && !sheet && !moment && saved);
     useEffect(() => {
         document.documentElement.lang = translate(lang)('en', 'zh-CN');
-        document.title = translate(lang)('ABC Express', 'ABC 字母列车') + ' · NS Academy';
-    }, [lang]);
+        const title = math ? t('123 Math', '数学列车') : t('ABC Express', 'ABC 字母列车');
+        document.title = subject ? title + ' · NS Academy' : 'NS Academy';
+    }, [lang, subject]);
     useEffect(() => {
         setSound(sound);
     }, [sound]);
@@ -120,7 +123,13 @@ export function Academy() {
         react('idle');
     }
 
+    function chooseSubject(next) {
+        home();
+        setSubject(next);
+    }
+
     function showSheet(value) {
+        if (explored && value) stop();
         play('tap');
         setSheet(value);
     }
@@ -213,6 +222,16 @@ export function Academy() {
         else react('happy');
     }
 
+    function song(onLetter) {
+        if (!onLetter) return stop();
+        if (!sound) {
+            save({ ...state, sound: true });
+            setSound(true);
+        }
+        setMoment(null);
+        playAlphabet(onLetter);
+    }
+
     function ask(p, journey, mode, world) {
         const next = {
             mode, world, deck: journey.deck, index: journey.index, missed: [],
@@ -229,7 +248,7 @@ export function Academy() {
         const next = window.structuredClone(state);
         const p = next.players[active];
         // Shared games keep a separate deck. A retry belongs to the same child.
-        if (mode !== 'find') p.world = world;
+        if (mode !== 'find' && mode !== 'add') p.world = world;
         const journey = board(p, mode, world, together ? (next.shared ??= {}) : p.trips);
         if (together && !journey.index && !journey.misses) journey.first = active;
         save(next);
@@ -251,7 +270,7 @@ export function Academy() {
         const p = next.players[turn ?? active];
         const journey = (together ? next.shared : p.trips)[station + mode];
         const unlock = !cleared(player, station);
-        const complete = chosen === letter && collect(p, letter);
+        const complete = mode !== 'add' && chosen === letter && collect(p, letter);
         const result = answer(p, journey, chosen);
         const last = result === 'finish';
         if (last) {
@@ -278,7 +297,7 @@ export function Academy() {
         const { keys, text } = compliment(mode, letter, journey, t);
         const duration = speak(lang, keys, text);
         setRound({ ...round, feedback: text, last, unlock });
-        const delay = last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
+        const delay = mode === 'add' ? 2700 : last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
         timer.current = setTimeout(() => {
             if (!last) return ask(p, journey, mode, station);
             const finished = { ...round, finished: true, unlock };
@@ -292,7 +311,7 @@ export function Academy() {
         const next = t('zh', 'en');
         save({ ...state, lang: next });
         if (explored) example(next);
-        else if (!running) narrate(next, round);
+        else if (!running && (round || subject === 'abc')) narrate(next, round);
     }
 
     function toggleSound() {
@@ -314,17 +333,18 @@ export function Academy() {
     if (running) return <Adventure state={state} save={save} t={t} together={together}
         onHome={home} onLanguage={changeLanguage} onSound={toggleSound}/>;
 
-    return <main id="game" data-page={page} aria-label="NS Academy">
+    return <main id="game" data-page={page} data-mode={round?.mode} aria-label="NS Academy">
         <div id="landscape" style={{ backgroundImage: `url(${world.name.toLowerCase()}.svg)` }} />
         <div id="stage">
             <header>
-                <button id="profile" className="pill" onClick={() => showSheet('players')}
+                {!subject ? <button id="profile" className="pill" onClick={() => showSheet('players')}
                     aria-label={`${t('Change player', '切换玩家')} · ${name}`}>
                     <Avatar index={active} />{name}<Icon name="down" />
-                </button>
-                <button id="home" className="pill round" onClick={home} aria-label={t('Home', '主页')}>
+                </button> :
+                <button id="home" className="pill round" onClick={page === 'home' ? () => chooseSubject(null) : home}
+                    aria-label={page === 'home' ? t('Choose a subject', '选择科目') : t('Home', '主页')}>
                     <Icon name="home" />
-                </button>
+                </button>}
                 {page === 'home' && <>
                     <button id="team" className="pill" aria-pressed={together} onClick={() => {
                         setTogether(!together);
@@ -365,16 +385,21 @@ export function Academy() {
                     if (action !== 'sleep') play(action === 'bounce' ? 'tap' : action);
                 }}/>}
             {page === 'home' && <>
-                <Lobby player={player} trips={trips} t={t} onMap={() => showSheet('map')}
-                    onLearn={() => learn('A')} onHunt={() => showSheet('hunt')} onStart={start}
-                    onRun={() => { stop(); setRunning(true); }}
-                    progress={together ? state.teamRun : player.run} />
+                {!subject ? <Subjects t={t} onSelect={chooseSubject}/> :
+                    math ? <MathLobby t={t} trips={trips} station={station} onStart={start}/> :
+                    <Lobby player={player} trips={trips} t={t} onMap={() => showSheet('map')}
+                        onLearn={() => learn('A')} onHunt={() => showSheet('hunt')} onStart={start}
+                        onRun={() => { stop(); setRunning(true); }}
+                        progress={together ? state.teamRun : player.run} />}
                 {!player.animals?.includes(station) && <HidingAnimal world={station} t={t} onFind={findAnimal}/>}
             </>}
             {page === 'learn' && <Learn explored={explored} t={t} sound={sound} onLearn={learn}
-                onExample={() => sound ? example(lang) : toggleSound()} />}
+                onSong={song} onExample={letter => sound ? example(lang, letter) : toggleSound()} />}
             {page === 'lesson' && <Lesson key={round.index} round={round} trip={trip} t={t}
-                onRepeat={repeat} onChoose={choose} />}
+                onRepeat={repeat} onChoose={choose} onCount={n => {
+                    play('tap');
+                    speak(lang, [], String(n));
+                }} />}
             {page === 'arcade' && <Arcade world={station} round={round} t={t}
                 onChoose={choose} onRepeat={repeat} paused={!!sheet}/>}
             {page === 'finish' && <Finish round={round} together={together} name={name} trip={trip} t={t}
@@ -382,14 +407,15 @@ export function Academy() {
             {moment && <Moment key={reaction.id} event={moment} t={t}/>}
         </div>
         <Train key={explored ? 'learn' : round?.train ?? 'lobby'}
-            letters={explored ? explored.slice(-6) : round ? round.deck.slice(0, trip.index) : world.letters.slice(0, 6)}
+            letters={explored ? explored.slice(-6) : round ? round.deck.slice(0, trip.index) :
+                !subject ? 'ABC123' : math ? '12345' : world.letters.slice(0, 6)}
             total={explored ? 6 : round?.deck.length} depart={round?.last}
             gear={trainGear} owned={player.owned} t={t} happy={locked || !!moment}
             onPet={page === 'home' ? () => showSheet('pet') : undefined}/>
         {page === 'home' && <small className="academy-version">{version}</small>}
         {(locked || page === 'finish' || moment?.bonus || explored.length === alphabet.length) &&
             <Confetti key={page + (moment?.type || '')} big={!locked || round.last || !!moment?.bonus} />}
-        <Sheets sheet={sheet} state={state} turn={turn} saved={saved} t={t} onSelect={select}
+        <Sheets sheet={sheet} state={state} turn={turn} saved={saved} t={t} onSelect={select} subject={subject}
             onBuy={buy} onFeed={feed} onGift={!round ? gift : undefined}
             onReplay={letter => { setSheet(null); example(lang, letter); }}
             trips={trips} together={together} onStart={start}

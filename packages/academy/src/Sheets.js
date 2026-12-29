@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { characters } from './characters/character.js';
 import { outfits } from './characters/outfits.js';
-import { alphabet, worlds, cleared, unlocked } from './lessons';
+import { alphabet, worlds, cleared, unlocked, countingPictures } from './lessons';
 import { Icon, Avatar, Picture } from './Artwork';
 import { place, range, outfit, starsLabel } from './labels';
 import { Shop } from './Buddy';
@@ -60,28 +60,37 @@ function WorldMap({ player, t, onSelect }) {
     </>;
 }
 
-function Progress({ player, t, saved, onReplay, onGift }) {
+function Progress({ player, t, saved, onReplay, onGift, subject, trips }) {
     const offline = useOfflineLabel(t);
-    const hits = Object.values(player.letters).reduce((n, letter) => n + letter.hits, 0);
+    const math = subject === 'math';
+    const sums = player.additionHits || 0;
+    const letters = Object.values(player.letters).reduce((n, letter) => n + letter.hits, 0);
+    const hits = math ? sums : subject === 'abc' ? letters : letters + sums;
     return <>
         <div className="stickers">
             {worlds.map(({ sticker }, i) => (
-                <div key={sticker} className={cleared(player, i) ? '' : 'empty'}>
-                    <Picture letter={sticker} />{place(i, t)}
+                <div key={sticker} className={(math ? trips[i + 'add']?.completed : cleared(player, i)) ? '' : 'empty'}>
+                    <Picture letter={math ? countingPictures[i] : sticker} />{place(i, t)}
                 </div>
             ))}
         </div>
         <p><Icon name="star" /> {starsLabel(player, t)} · {t(`${hits} right on the first try`, `一次答对 ${hits} 题`)}</p>
-        <div className="alphabet">
-            {[...alphabet].map(letter => {
-                const stats = player.letters[letter];
-                return <span key={letter} className={!stats ? '' : stats.run >= 2 ? 'known' : 'learning'}>{letter}</span>;
-            })}
-        </div>
-        <p className="legend">
-            <b className="learning" />{t('Practising', '练习中')} <b className="known" />{t('Two in a row', '连续答对两次')}
-        </p>
-        <Album player={player} t={t} onReplay={onReplay} onGift={onGift}/>
+        {!subject && sums > 0 && <p>{t('Sums right on the first try', '一次答对的加法题')} · {sums}</p>}
+        {math && onGift && player.gifts > 0 && <button className="pill" onClick={onGift}>
+            <Icon name="present"/>{t('Open a present', '拆礼物')} · {player.gifts}
+        </button>}
+        {!math && <>
+            <div className="alphabet">
+                {[...alphabet].map(letter => {
+                    const stats = player.letters[letter];
+                    return <span key={letter} className={!stats ? '' : stats.run >= 2 ? 'known' : 'learning'}>{letter}</span>;
+                })}
+            </div>
+            <p className="legend">
+                <b className="learning" />{t('Practising', '练习中')} <b className="known" />{t('Two in a row', '连续答对两次')}
+            </p>
+            <Album player={player} t={t} onReplay={onReplay} onGift={onGift}/>
+        </>}
         <small>
             {saved ? t('Saved on this device', '已保存在本机') : t('Storage unavailable · This session only', '无法保存进度')}
             {' · '}<span id="offline">{offline}</span>
@@ -90,7 +99,7 @@ function Progress({ player, t, saved, onReplay, onGift }) {
 }
 
 export function Sheets({ sheet, state, turn, saved, t, onSelect, onClose, onOutfits,
-    onBuy, onFeed, onReplay, onGift, trips, onStart, together }) {
+    onBuy, onFeed, onReplay, onGift, trips, onStart, together, subject }) {
     const dialog = useRef(null);
     useLayoutEffect(() => {
         if (!sheet) return;
@@ -131,6 +140,7 @@ export function Sheets({ sheet, state, turn, saved, t, onSelect, onClose, onOutf
         {sheet === 'players' && <Players state={state} t={t} onSelect={onSelect} onOutfits={onOutfits} />}
         {sheet === 'outfits' && <Wardrobe player={player} t={t} onSelect={onSelect} />}
         {sheet === 'map' && <WorldMap player={player} t={t} onSelect={onSelect} />}
-        {sheet === 'progress' && <Progress player={player} t={t} saved={saved} onReplay={onReplay} onGift={onGift}/>}
+        {sheet === 'progress' && <Progress player={player} t={t} saved={saved} onReplay={onReplay} onGift={onGift}
+            subject={subject} trips={trips}/>}
     </dialog>;
 }

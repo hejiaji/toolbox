@@ -1,4 +1,5 @@
 import { voices } from './audio/voices.js';
+import { alphabet } from './lessons';
 
 const speech = window.speechSynthesis;
 const buffers = new Map();
@@ -6,6 +7,7 @@ const speaking = new Set();
 const effects = new Set();
 let context, enabled;
 let utterance = 0;
+let finishSong;
 let effectId = 0;
 const variations = { tap: 0, happy: 0 };
 
@@ -13,7 +15,7 @@ export function wake() {
     if (!enabled) return;
     try {
         context ??= new (window.AudioContext || window.webkitAudioContext)();
-        if (context.state !== 'running') context.resume().catch(() => {});
+        if (context.state !== 'running') return context.resume().catch(() => {});
     } catch {
         // Speech synthesis can still read prompts on devices without Web Audio.
     }
@@ -52,9 +54,57 @@ function source(audio, group, volume) {
 
 export function stop() {
     utterance++;
+    finishSong?.();
     for (const node of speaking) node.stop();
     speaking.clear();
     speech?.cancel();
+}
+
+// Letter starts in the classroom recording, in seconds. The children sing
+// A, B, C again in the closing line. Follow the audio clock on slower tablets.
+const songLetters = alphabet + 'ABC';
+const songTimes = [
+    0, .92, 1.38, 2.01, 2.56, 3.08, 3.58,
+    4.48, 5.10, 5.62, 6.12, 6.67, 6.96, 7.20, 7.45, 7.71,
+    8.56, 9.21, 9.71, 10.82, 11.31, 11.76, 12.71, 13.72, 14.79, 15.84,
+    18.91, 19.43, 19.92,
+];
+
+export async function playAlphabet(onLetter) {
+    stop();
+    const waking = wake();
+    const id = utterance;
+    let timer;
+    finishSong = (failed = false) => {
+        clearTimeout(timer);
+        finishSong = null;
+        onLetter(null, failed);
+    };
+    onLetter('A');
+    try {
+        if (waking) await waking;
+        if (id !== utterance) return;
+        if (!enabled || context?.state !== 'running') return finishSong(true);
+        const audio = await buffer('abc-song.mp3');
+        if (id !== utterance) return;
+        const node = source(audio, speaking, .87);
+        const start = context.currentTime;
+        let current = 0;
+        function follow() {
+            const elapsed = context.currentTime - start;
+            const previous = current;
+            while (current + 1 < songTimes.length && songTimes[current + 1] <= elapsed) current++;
+            if (current !== previous) onLetter(songLetters[current]);
+            if (current + 1 < songTimes.length) timer = setTimeout(follow, 40);
+        }
+        node.addEventListener('ended', () => {
+            if (id === utterance) finishSong();
+        });
+        node.start(start);
+        follow();
+    } catch {
+        if (id === utterance) finishSong(true);
+    }
 }
 
 function silence() {
@@ -100,7 +150,7 @@ export function speak(lang, keys, text, volume = .83) {
     if (!enabled || document.hidden) return 0;
     const id = utterance;
     const clips = keys.map(key => voices[lang][key]);
-    if (!context) {
+    if (!context || !clips.length) {
         deviceVoice(lang, text);
     } else {
         Promise.all(clips.map(([file]) => buffer(file.endsWith('.wav') ? file : file + '.mp3'))).then(audio => {

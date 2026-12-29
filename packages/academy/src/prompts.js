@@ -8,7 +8,13 @@ export const meanings = {
     R: '彩虹', S: '赛亚', T: '乌龟', U: '雨伞', V: '小提琴', W: '鲸鱼', X: '木琴', Y: '悠悠球', Z: '斑马',
 };
 
-export function promptFor({ mode, letter, options, sequence }, t) {
+export function promptFor({ mode, letter, options, sequence, left, right }, t) {
+    if (mode === 'add') {
+        return {
+            keys: [],
+            text: t(`What is ${left} plus ${right}?`, `${left} 加 ${right} 等于几？`),
+        };
+    }
     const keys = [mode + letter];
     let prompt, text;
     if (mode === 'gap') {
