@@ -14,7 +14,7 @@ export function promptFor({ mode, world, letter, options, sequence, left, right 
     }
     if (mode === 'add') {
         return {
-            keys: [],
+            keys: t([], [`add${left}_${right}`]),
             text: t(`What is ${left} plus ${right}?`, `${left} 加 ${right} 等于几？`),
         };
     }

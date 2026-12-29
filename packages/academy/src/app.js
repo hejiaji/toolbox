@@ -416,7 +416,7 @@ export function Academy() {
             {page === 'lesson' && round.mode !== 'pair' && <Lesson key={round.index} round={round} trip={trip} t={t}
                 onRepeat={repeat} onChoose={choose} onCount={n => {
                     play('tap');
-                    speak(lang, [], String(n));
+                    speak(lang, t([], ['count' + n]), String(n));
                 }} />}
             {page === 'tracks' && <LetterTracks key={round.index} round={round} t={t}
                 onChoose={choose} onRepeat={repeat} paused={!!sheet}/>}
