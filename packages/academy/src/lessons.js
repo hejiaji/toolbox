@@ -16,6 +16,15 @@ export const modes = [
     { id: 'gap', name: 'Fill the gap' },
 ];
 
+// Letter Tracks is traced and Balloon Party uses the entire deck.
+// In the four choice games, add more letters as the trip progresses.
+const huntChoices = {
+    1: [4, 4, 4, 5, 5],
+    2: [4, 4, 5, 5, 6],
+    3: [5, 5, 6, 6, 7],
+    4: [6, 6, 7, 7, 8, 8],
+};
+
 // The addition path starts at 1 + 1 regardless of the selected ABC station.
 // Only stars, gifts and station rewards are shared between the two subjects.
 export const countingPictures = 'AFOMKI';
@@ -109,7 +118,8 @@ export function board(player, mode, world = player.world, trips = player.trips) 
         } else if (letters === alphabet) {
             // Prioritize letters still needing practice, then less familiar ones.
             const priority = l => player.letters[l]?.run ?? 0;
-            trip.deck = shuffle(letters).sort((a, b) => priority(a) - priority(b)).slice(0, 6);
+            const size = mode === 'find' ? (trip.completed ? 10 : 8) : 6;
+            trip.deck = shuffle(letters).sort((a, b) => priority(a) - priority(b)).slice(0, size);
         } else {
             trip.deck = trip.completed ? shuffle(letters) : [...letters];
         }
@@ -133,6 +143,21 @@ export function question(player, trip, mode, world = player.world) {
     }
     const letter = trip.deck[trip.index];
     if (mode === 'pair') return { letter, lower: trip.lower };
+    if (mode === 'find') {
+        if (!huntChoices[world]) return { letter };
+        const count = huntChoices[world][trip.index];
+        const { letters } = worlds[world];
+        const others = shuffle(letters.replace(letter, ''));
+        // Larger boards mix in review letters from earlier stations.
+        if (count > letters.length) {
+            const review = alphabet.slice(0, alphabet.indexOf(letters[0]));
+            // In Space Defender, pair P and R with B, and Q with O.
+            const similar = world === 3 ? { P: 'B', Q: 'O', R: 'B', S: 'B', T: 'I' }[letter] : '';
+            if (similar) others.push(similar);
+            others.push(...shuffle(review.replace(similar, '')));
+        }
+        return { letter, options: shuffle([letter, ...others.slice(0, count - 1)]) };
+    }
     const first = Math.max(0, Math.min(alphabet.length - 3, alphabet.indexOf(letter) - 1));
     const sequence = alphabet.slice(first, first + 3);
     const pool = [...worlds[world].letters].filter(l => (

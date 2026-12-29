@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon, Picture } from './Artwork';
 import { arcadeName } from './Arcade';
+import { Starship } from './SpaceDefender';
 import { worlds } from './lessons';
 import { place, range } from './labels';
 import { meanings } from './prompts';
@@ -16,7 +17,7 @@ export function HuntPicker({ trips, t, onStart, together }) {
                     <span className="scene" style={{ backgroundImage: 'url(' + name.toLowerCase() + '.svg)' }}>
                         {i === 0 ? <svg viewBox="0 0 230 172" aria-hidden="true">
                             <image href="engine.svg" width="230" height="172"/>
-                        </svg> : <Picture letter={'AFLMQR'[i]} />}
+                        </svg> : i === 3 ? <Starship/> : <Picture letter={'AFLMQR'[i]} />}
                         {trip?.completed > 0 && <Icon name="check"/>}
                     </span>
                     <span>{arcadeName(i, t)}</span>

@@ -70,6 +70,7 @@ export function Academy() {
     const page = explored ? 'learn' : !round ? 'home' : round.finished ? 'finish' :
         round.mode !== 'find' ? 'lesson' : station === 0 ? 'tracks' : 'arcade';
     const playing = !!round && !round.finished;
+    const defending = page === 'arcade' && station === 3;
     const locked = playing && !!round.feedback;
     const turn = playing ? round.turn : undefined;
     const scoring = state.players[turn ?? active];
@@ -284,7 +285,7 @@ export function Academy() {
             }
         }
         save(next);
-        play(result);
+        play(defending ? (result === 'retry' ? 'shield' : 'laser') : result);
         if (result === 'retry') {
             // The same lowercase letter can still be linked to a different capital.
             const keepAll = mode === 'pair';
@@ -426,12 +427,12 @@ export function Academy() {
                 onHome={home} onNext={advance} onGift={gift} />}
             {moment && <Moment key={reaction.id} event={moment} t={t}/>}
         </div>
-        <Train key={explored ? 'learn' : round?.train ?? 'lobby'}
+        {!defending && <Train key={explored ? 'learn' : round?.train ?? 'lobby'}
             letters={explored ? explored.slice(-6) : round ? round.deck.slice(0, trip.index) :
                 !subject ? 'ABC123' : math ? '12345' : world.letters.slice(0, 6)}
             total={explored ? 6 : round?.deck.length} depart={round?.last}
             gear={trainGear} owned={player.owned} t={t} happy={locked || !!moment}
-            onPet={page === 'home' ? () => showSheet('pet') : undefined}/>
+            onPet={page === 'home' ? () => showSheet('pet') : undefined}/>}
         {page === 'home' && <small className="academy-version">{version}</small>}
         {(locked || page === 'finish' || moment?.bonus || explored.length === alphabet.length) &&
             <Confetti key={page + (moment?.type || '')} big={!locked || round.last || !!moment?.bonus} />}

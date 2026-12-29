@@ -116,8 +116,8 @@ export function Train({ letters, total = letters.length, depart, gear = {}, happ
         <div id="track"/>
         <div id="train" className={depart ? 'depart' : ''}>
             {pet && <Passenger happy={happy} bow={gear.collar === 'bow'} onPet={onPet} t={t}/>}
-            {colors.slice(0, total).map((paint, index) => (
-                <Wagon key={index} paint={skin === 'rocket' ? ['#4c5bb3', '#253364'] : paint}
+            {Array.from({ length: total }, (_, index) => (
+                <Wagon key={index} paint={skin === 'rocket' ? ['#4c5bb3', '#253364'] : colors[index % colors.length]}
                     letter={letters[index]} skin={skin}/>
             ))}
             <Engine skin={skin}/>

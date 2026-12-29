@@ -1,11 +1,12 @@
 import React, { useRef } from 'react';
 import { Icon, Picture } from './Artwork';
+import { SpaceDefender } from './SpaceDefender';
 
 const games = [
     ['Letter Tracks', '字母轨道'],
     ['Bubble Pop', '戳泡泡', 'Pop the bubble', '戳破泡泡'],
     ['Animal Rescue', '营救动物', 'Unlock the cage', '用钥匙打开笼子'],
-    ['Rocket Adventure', '火箭冒险', 'Fly through', '驾驶火箭穿过'],
+    ['Space Defender', '太空保卫战'],
     ['Treasure Hunt', '寻宝记', 'Find the key', '找到宝箱的钥匙'],
     ['Balloon Party', '气球派对', 'Pop in order', '按顺序戳气球'],
 ];
@@ -18,33 +19,6 @@ export function arcadeName(world, t) {
 function Letter({ children, y = 106, size = 78, dark }) {
     return <text x="80" y={y} fontSize={size} textAnchor="middle" fill={dark ? '#173b77' : '#fffef3'}
         stroke={dark ? '#fffef3' : '#302653'} strokeWidth={size * .088} paintOrder="stroke">{children}</text>;
-}
-
-function Portal({ letter }) {
-    return <svg viewBox="0 0 160 160">
-        <circle cx="80" cy="80" r="70" fill="#121456" stroke="#b5aaff" strokeWidth="6"/>
-        <circle cx="80" cy="80" r="62" fill="#3849c8" stroke="#484286" strokeWidth="8"/>
-        <circle cx="80" cy="80" r="55" fill="#1f2e89" stroke="#65ffff" strokeWidth="6"/>
-        <g className="ac-spin" fill="none">
-            <circle cx="80" cy="80" r="65" stroke="#ffce47" strokeWidth="8" strokeDasharray="23 45"/>
-            <circle cx="80" cy="80" r="47" stroke="#849eff" strokeWidth="3" strokeDasharray="9 28"/>
-        </g>
-        <Letter>{letter}</Letter>
-    </svg>;
-}
-
-function Rocket() {
-    return <svg viewBox="0 0 112 166" stroke="#242661" strokeWidth="5">
-        <path className="ac-fire" fill="#ff963b" stroke="#ffe865" d="M38 109Q37 146 56 162Q75 146 74 109Z"/>
-        <path d="M49 115Q49 132 56 140Q63 132 63 115Z" fill="white" stroke="none"/>
-        <rect x="33" y="98" width="46" height="21" rx="8" fill="#8ca2ec"/>
-        <path d="M31 60Q4 76 7 118L34 98H78L105 118Q108 76 81 60Z" fill="#ff4a67"/>
-        <path d="M56 4Q14 38 32 103H80Q98 38 56 4Z" fill="#fbffff"/>
-        <path d="M56 4Q43 15 35 32H77Q69 15 56 4Z" fill="#ff4a67"/>
-        <circle cx="56" cy="63" r="18" fill="#399eee"/>
-        <path d="M47 60L53 54" stroke="white"/>
-        <path d="M33 91H79" stroke="#ff4a67" strokeWidth="8"/>
-    </svg>;
 }
 
 function Bubble({ letter }) {
@@ -114,23 +88,18 @@ function Chest({ letter }) {
     </svg>;
 }
 
-// Dragging is an alternate way to fly or carry a key.
 function useControls(world, round, onChoose, locked) {
     const drag = useRef();
-    const rider = useRef();
-    const steering = world === 3;
-    const { options, missed } = round;
 
     function select(letter) {
-        if (locked || missed.includes(letter)) return;
-        if (steering) rider.current.style.left = (options.indexOf(letter) + .5) * 100 / options.length + '%';
+        if (locked || round.missed.includes(letter)) return;
         onChoose(letter);
     }
 
     function start(event) {
         if (locked || !event.isPrimary || event.button !== 0) return;
         const key = event.target.closest('[data-key]');
-        if (!steering && !key) return;
+        if (!key) return;
         const { currentTarget, pointerId, clientX: x, clientY: y } = event;
         drag.current = { x, y, pointerId, key, field: currentTarget.getBoundingClientRect() };
     }
@@ -145,13 +114,8 @@ function useControls(world, round, onChoose, locked) {
             event.currentTarget.setPointerCapture(d.pointerId);
             d.moving = true;
         }
-        if (steering) {
-            const offset = (event.clientX - d.field.left) / d.field.width;
-            rider.current.style.left = Math.max(0.1, Math.min(.9, offset)) * 100 + '%';
-        } else {
-            d.key.style.translate = dx + 'px ' + dy + 'px';
-            d.key.classList.add('ac-drag');
-        }
+        d.key.style.translate = dx + 'px ' + dy + 'px';
+        d.key.classList.add('ac-drag');
     }
 
     function release(event) {
@@ -159,26 +123,26 @@ function useControls(world, round, onChoose, locked) {
         if (!d || d.pointerId !== event.pointerId) return;
         drag.current = null;
         if (!d.moving) return;
-        if (d.key) {
-            d.key.style.translate = '';
-            d.key.classList.remove('ac-drag');
-        }
+        d.key.style.translate = '';
+        d.key.classList.remove('ac-drag');
         const x = (event.clientX - d.field.left) / d.field.width;
         const y = (event.clientY - d.field.top) / d.field.height;
         if (locked || event.type === 'pointercancel' || x < 0 || x > 1 || y < 0 || y > 1) return;
         if (world === 4) {
-            if (y > .48 && Math.abs(x - .5) < .26) select(d.key.dataset.key);
-        } else if (steering || y < .68) {
-            select(options[Math.min(options.length - 1, Math.floor(x * options.length))]);
+            if (y >= .58 && Math.abs(x - .5) < .26) select(d.key.dataset.key);
+        } else {
+            // The cages can wrap onto a second row in portrait.
+            const lock = document.elementFromPoint(event.clientX, event.clientY)?.closest('button[data-option]:enabled');
+            if (lock && event.currentTarget.contains(lock)) select(lock.dataset.option);
         }
     }
 
-    return { rider, select, events: { onPointerDown: start, onPointerMove: move, onPointerUp: release, onPointerCancel: release } };
+    return { select, events: { onPointerDown: start, onPointerMove: move, onPointerUp: release, onPointerCancel: release } };
 }
 
-const colors = ['#eb3e62', '#3a8afb', '#13c487', '#9c64ec', '#ff9b28', '#13acc9'];
+const colors = ['#eb3e62', '#3a8afb', '#13c487', '#9c64ec', '#ff9b28', '#13acc9', '#ee519e', '#5b66dc', '#82ba22', '#fb673c'];
 const animals = 'LEZBDPT';
-const themes = [null, 'bubbles', 'rescue', 'orbit', 'treasure', 'balloons'];
+const themes = [null, 'bubbles', 'rescue', null, 'treasure', 'balloons'];
 
 // Moving the balloons between trips keeps the sequence a letter challenge.
 // Using the deck itself as the seed preserves their positions on resume.
@@ -195,22 +159,25 @@ function Target({ world, letter, index, step }) {
     switch (world) {
         case 1: return <Bubble letter={letter}/>;
         case 2: return <Cage letter={letter} animal={animals[(index + step) % animals.length]}/>;
-        case 3: return <Portal letter={letter}/>;
         case 4: return <Key letter={letter} color={colors[index]}/>;
         default: return <Balloon letter={letter} color={colors[index]}/>;
     }
 }
 
-export function Arcade({ world, round, t, onChoose, onRepeat, paused }) {
+export function Arcade(props) {
+    if (props.world === 3) return <SpaceDefender key={props.round.index} {...props}/>;
+    return <LetterGame {...props}/>;
+}
+
+function LetterGame({ world, round, t, onChoose, onRepeat, paused }) {
     const { letter, feedback, missed, options, deck, index, golden } = round;
     const locked = paused || Boolean(feedback);
-    const { rider, select, events } = useControls(world, round, onChoose, locked);
+    const { select, events } = useControls(world, round, onChoose, locked);
     const [, , prompt, zh] = games[world];
     const targets = world === 5 ? balloons(deck) : options;
     const hint = missed.length >= 2;
     const action = hint ? t('Follow the glow!', '试试发光的那个！') : t(prompt, zh);
     const guide = world === 2 ? t('Drag the key or tap a lock', '拖动钥匙或轻点锁') :
-        world === 3 ? t('Steer the rocket or tap a ring', '拖动火箭或轻点光环') :
         world === 4 ? t('Drag a key to the chest or tap it', '拖动钥匙到宝箱或轻点钥匙') : null;
 
     return <section className={'arcade ac-' + themes[world]} aria-label={arcadeName(world, t)}
@@ -220,7 +187,7 @@ export function Arcade({ world, round, t, onChoose, onRepeat, paused }) {
             <span aria-live="polite">{feedback || action}</span>
             <strong>{letter}</strong><Icon name="speaker"/>
         </button>
-        <div className="ac-field" {...events}>
+        <div className="ac-field" style={{ '--count': targets.length, '--half': Math.ceil(targets.length / 2) }} {...events}>
             <div className="ac-lanes">
                 {targets.map((l, i) => {
                     const right = l === letter;
@@ -237,7 +204,6 @@ export function Arcade({ world, round, t, onChoose, onRepeat, paused }) {
                     </button>;
                 })}
             </div>
-            {world === 3 && <div className="ac-rider" ref={rider} aria-hidden="true"><Rocket/></div>}
             {world === 2 && <div className="ac-tool" aria-hidden="true" data-key={letter}><Key letter={letter}/></div>}
             {world === 4 && <div className="ac-tool" aria-hidden="true"><Chest letter={letter}/></div>}
         </div>
