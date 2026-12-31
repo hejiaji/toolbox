@@ -63,19 +63,21 @@ function WorldMap({ player, t, onSelect }) {
 function Progress({ player, t, saved, onReplay, onGift, subject, trips }) {
     const offline = useOfflineLabel(t);
     const math = subject === 'math';
-    const sums = player.additionHits || 0;
+    const additions = player.additionHits || 0;
+    const subtractions = player.subtractionHits || 0;
+    const sums = additions + subtractions;
     const letters = Object.values(player.letters).reduce((n, letter) => n + letter.hits, 0);
     const hits = math ? sums : subject === 'abc' ? letters : letters + sums;
     return <>
         <div className="stickers">
             {worlds.map(({ sticker }, i) => (
-                <div key={sticker} className={(math ? trips[i + 'add']?.completed : cleared(player, i)) ? '' : 'empty'}>
+                <div key={sticker} className={(math ? trips[i + 'add']?.completed || trips[i + 'sub']?.completed : cleared(player, i)) ? '' : 'empty'}>
                     <Picture letter={math ? countingPictures[i] : sticker} />{place(i, t)}
                 </div>
             ))}
         </div>
         <p><Icon name="star" /> {starsLabel(player, t)} · {t(`${hits} right on the first try`, `一次答对 ${hits} 题`)}</p>
-        {!subject && sums > 0 && <p>{t('Sums right on the first try', '一次答对的加法题')} · {sums}</p>}
+        {subject !== 'abc' && sums > 0 && <p>{t('First try', '一次答对')} · {t('Addition', '加法')} {additions} · {t('Subtraction', '减法')} {subtractions}</p>}
         {math && onGift && player.gifts > 0 && <button className="pill" onClick={onGift}>
             <Icon name="present"/>{t('Open a present', '拆礼物')} · {player.gifts}
         </button>}

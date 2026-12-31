@@ -12,6 +12,12 @@ export function promptFor({ mode, world, letter, options, sequence, left, right 
     if (mode === 'find' && world === 0) {
         return { keys: ['letter' + letter], text: letter, prompt: t('Drag the train to write', '拖动火车写字母') };
     }
+    if (mode === 'sub') {
+        return {
+            keys: t([], [`sub${left}_${right}`]),
+            text: t(`What is ${left} minus ${right}?`, `${left} 减 ${right} 等于几？`),
+        };
+    }
     if (mode === 'add') {
         return {
             keys: t([], [`add${left}_${right}`]),

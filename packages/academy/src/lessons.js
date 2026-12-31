@@ -25,13 +25,12 @@ const huntChoices = {
     4: [6, 6, 7, 7, 8, 8],
 };
 
-// The addition path starts at 1 + 1 regardless of the selected ABC station.
-// Only stars, gifts and station rewards are shared between the two subjects.
+// Each math path advances independently of the other path and the ABC station.
 export const countingPictures = 'AFOMKI';
 export const sumLimit = world => 5 + world;
 
-export function mathStation(trips) {
-    const index = worlds.findIndex((_, i) => !trips[i + 'add']?.completed);
+export function mathStation(trips, mode = 'add') {
+    const index = worlds.findIndex((_, i) => !trips[i + mode]?.completed);
     return index < 0 ? worlds.length - 1 : index;
 }
 
@@ -40,7 +39,7 @@ export function newPlayer() {
 }
 
 export function cleared(player, world) {
-    return player.teamWins?.includes(world) || player.trips[world + 'add']?.completed ||
+    return player.teamWins?.includes(world) || player.trips[world + 'add']?.completed || player.trips[world + 'sub']?.completed ||
         modes.some(({ id }) => player.trips[world + id]?.completed);
 }
 
@@ -106,14 +105,35 @@ function additionDeck(world, replay) {
     return [...pairs.slice(0, 4), last];
 }
 
+// Take one, take several, then take everything. Later trips vary the starting
+// groups and finish at the station limit. The basket holds up to five items.
+function subtractionDeck(world, replay) {
+    if (!world && !replay) return [[3, 1], [5, 2], [2, 2], [4, 3], [5, 1]];
+    const largest = sumLimit(world);
+    // Pick the amounts in ascending order so 1 − 1 always works, then
+    // shuffle the first four challenges. Show an empty tray at most once
+    // and never repeat the same amount to take away more than twice.
+    let usedZero = false;
+    const amounts = [1, 2, 3, 4, 5, 1, 2, 3, 4, 5];
+    const pairs = Array.from({ length: 5 }, (_, i) => {
+        const left = largest - 4 + i;
+        const possible = amounts.filter(n => usedZero ? n < left : n <= left);
+        const right = possible[Math.floor(Math.random() * possible.length)];
+        amounts.splice(amounts.indexOf(right), 1);
+        if (left === right) usedZero = true;
+        return [left, right];
+    });
+    return [...shuffle(pairs.slice(0, 4)), pairs[4]];
+}
+
 // A trip can be resumed independently for every activity at each station.
 export function board(player, mode, world = player.world, trips = player.trips) {
     const trip = trips[world + mode] ??= { completed: 0 };
     if (!trip.deck) {
         const { letters } = worlds[world];
-        if (mode === 'add') {
-            const pairs = additionDeck(world, trip.completed);
-            trip.deck = pairs.map(([a, b]) => a + b);
+        if (mode === 'add' || mode === 'sub') {
+            const pairs = mode === 'sub' ? subtractionDeck(world, trip.completed) : additionDeck(world, trip.completed);
+            trip.deck = pairs.map(([a, b]) => mode === 'sub' ? a - b : a + b);
             trip.left = pairs.map(([a]) => a);
         } else if (letters === alphabet) {
             // Prioritize letters still needing practice, then less familiar ones.
@@ -128,18 +148,21 @@ export function board(player, mode, world = player.world, trips = player.trips) 
         trip.gold = 1 + Math.floor(Math.random() * (trip.deck.length - 1));
         trip.earned = 0;
     }
+    if (mode === 'sub') trip.subtract = true;
     // Keep the rows fixed across turns and reloads, including older quiz saves.
     if (mode === 'pair') trip.lower ??= shuffle([...trip.deck].sort(), true);
     return trip;
 }
 
 export function question(player, trip, mode, world = player.world) {
-    if (mode === 'add') {
-        const sum = trip.deck[trip.index];
+    if (mode === 'add' || mode === 'sub') {
+        const result = trip.deck[trip.index];
         const left = trip.left[trip.index];
-        const nearby = [sum - 1, sum + 1, sum - 2, sum + 2].filter(n => n > 0 && n <= 10);
-        const options = shuffle([sum, ...shuffle(nearby).slice(0, 2)]);
-        return { left, right: sum - left, sum, options };
+        const [min, max] = mode === 'sub' ? [0, Math.max(2, left)] : [1, 10];
+        const nearby = [result - 1, result + 1, result - 2, result + 2].filter(n => n >= min && n <= max);
+        const options = shuffle([result, ...shuffle(nearby).slice(0, 2)]);
+        if (mode === 'sub') return { left, right: left - result, difference: result, options };
+        return { left, right: result - left, sum: result, options };
     }
     const letter = trip.deck[trip.index];
     if (mode === 'pair') return { letter, lower: trip.lower };
@@ -192,7 +215,8 @@ export function answer(player, trip, chosen, target = trip.deck[trip.index]) {
             record.run++;
             record.hits++;
         } else {
-            player.additionHits = (player.additionHits || 0) + 1;
+            const stat = trip.subtract ? 'subtractionHits' : 'additionHits';
+            player[stat] = (player[stat] || 0) + 1;
         }
     }
     trip.misses = 0;

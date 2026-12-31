@@ -251,7 +251,7 @@ export function Academy() {
         const next = window.structuredClone(state);
         const p = next.players[active];
         // Shared games keep a separate deck. A retry belongs to the same child.
-        if (mode !== 'find' && mode !== 'add') p.world = world;
+        if (mode !== 'find' && !math) p.world = world;
         const journey = board(p, mode, world, together ? (next.shared ??= {}) : p.trips);
         if (together && !journey.index && !journey.misses) journey.first = active;
         save(next);
@@ -275,7 +275,7 @@ export function Academy() {
         const journey = (together ? next.shared : p.trips)[station + mode];
         const deck = journey.deck;
         const unlock = !cleared(player, station);
-        const complete = mode !== 'add' && chosen === letter && collect(p, letter);
+        const complete = !math && chosen === letter && collect(p, letter);
         const result = answer(p, journey, chosen, letter);
         if (!result) return;
         const last = result === 'finish';
@@ -306,7 +306,7 @@ export function Academy() {
         const linked = mode === 'pair' && !last;
         const duration = linked ? 0 : speak(lang, keys, text);
         setRound({ ...round, deck, letter, feedback: text, last, unlock });
-        const delay = linked ? 620 : mode === 'add' ? 2700 : last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
+        const delay = linked ? 620 : math ? 2700 : last || mode === 'picture' || result === 'dance' ? 2100 : 1400;
         timer.current = setTimeout(() => {
             if (!last) return ask(p, journey, mode, station);
             const finished = { ...round, deck, finished: true, unlock };
@@ -399,7 +399,7 @@ export function Academy() {
                 }}/>}
             {page === 'home' && <>
                 {!subject ? <Subjects t={t} onSelect={chooseSubject}/> :
-                    math ? <MathLobby t={t} trips={trips} station={station} onStart={start}/> :
+                    math ? <MathLobby t={t} trips={trips} onStart={start}/> :
                     <Lobby player={player} trips={trips} t={t} onMap={() => showSheet('map')}
                         onLearn={() => learn('A')} onHunt={() => showSheet('hunt')} onStart={start}
                         onRun={() => { stop(); setRunning(true); }}
@@ -415,9 +415,13 @@ export function Academy() {
                     hearLetter(letter);
                 }} />}
             {page === 'lesson' && round.mode !== 'pair' && <Lesson key={round.index} round={round} trip={trip} t={t}
-                onRepeat={repeat} onChoose={choose} onCount={n => {
+                onRepeat={repeat} onChoose={choose} onCount={(n, taken) => {
                     play('tap');
-                    speak(lang, t([], ['count' + n]), String(n));
+                    if (taken && n === round.right) {
+                        if (!round.difference) speak(lang, t([], ['count0']), t('Zero left!', '零！'));
+                        else if (round.difference > 3) speak(lang, t([], ['countLeft']), t('Count how many are left.', '数一数还剩多少。'));
+                        else speak(lang, t([], ['leftQuestion']), t('How many are left?', '还剩几个？'));
+                    } else speak(lang, t([], ['count' + n]), String(n));
                 }} />}
             {page === 'tracks' && <LetterTracks key={round.index} round={round} t={t}
                 onChoose={choose} onRepeat={repeat} paused={!!sheet}/>}

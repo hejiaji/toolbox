@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { alphabet, modes, worlds, countingPictures, sumLimit } from './lessons';
+import React, { useMemo, useRef, useState } from 'react';
+import { alphabet, modes, worlds, countingPictures, sumLimit, mathStation } from './lessons';
 import { ActivityArt, Icon, Logo, Picture } from './Artwork';
 import { place, range, outfit } from './labels';
 import { activities, meanings, promptFor } from './prompts';
@@ -25,20 +25,22 @@ export function Subjects({ t, onSelect }) {
     </section>;
 }
 
-export function MathLobby({ t, trips, station, onStart }) {
-    return <section id="lobby" className="math">
-        <h1 aria-label={t('123 Math', '数学列车')}><Logo subject="math" zh={t(false, true)}/></h1>
-        <button className="addition-title" onClick={() => onStart('add', station)}>
-            <ActivityArt mode="add"/>{t('Add it up', '趣味加法')} <Icon name="arrow"/>
+function MathRoute({ mode, t, trips, onStart }) {
+    const add = mode === 'add';
+    const station = mathStation(trips, mode);
+    const title = add ? t('Add it up', '趣味加法') : t('Take away', '趣味减法');
+    return <div className={'math-route ' + mode}>
+        <button className={add ? 'addition-title' : 'subtraction-title'} onClick={() => onStart(mode, station)}>
+            <b aria-hidden="true">{add ? '+' : '−'}</b>{title}<Icon name="arrow"/>
         </button>
-        <nav id="modes" aria-label={t('Choose an addition level', '选择加法关卡')}>
+        <nav aria-label={add ? t('Choose an addition level', '选择加法关卡') : t('Choose a subtraction level', '选择减法关卡')}>
             {worlds.map(({ name }, i) => {
-                const trip = trips[i + 'add'];
+                const trip = trips[i + mode];
                 const locked = i > station && !trip?.deck && !trip?.completed;
                 const limit = sumLimit(i);
                 const label = t('Up to ' + limit, limit + ' 以内');
-                return <button className="tile math-level" key={name} disabled={locked}
-                    aria-label={place(i, t) + ' · ' + label} onClick={() => onStart('add', i)}>
+                return <button className="math-level" key={name} disabled={locked}
+                    aria-label={title + ' · ' + place(i, t) + ' · ' + label} onClick={() => onStart(mode, i)}>
                     <div className="scene" style={{ backgroundImage: `url(${name.toLowerCase()}.svg)` }}>
                         <Picture letter={countingPictures[i]}/>
                     </div>
@@ -48,6 +50,16 @@ export function MathLobby({ t, trips, station, onStart }) {
                 </button>;
             })}
         </nav>
+    </div>;
+}
+
+export function MathLobby({ t, trips, onStart }) {
+    return <section id="lobby" className="math">
+        <h1 aria-label={t('123 Math', '数学列车')}><Logo subject="math" zh={t(false, true)}/></h1>
+        <div className="math-routes">
+            <MathRoute mode="add" t={t} trips={trips} onStart={onStart}/>
+            <MathRoute mode="sub" t={t} trips={trips} onStart={onStart}/>
+        </div>
     </section>;
 }
 
@@ -142,17 +154,12 @@ function IllustratedSum({ toy, left, sum }) {
 
 const counters = { A: '个', F: '条', O: '个', M: '个', K: '只', I: '支' };
 
-function Addition({ round, t, text, counted, setCounted, onRepeat, onCount }) {
+function Addition({ round, t, text, counted, count, onRepeat }) {
     const { left, right, sum, world, feedback, golden } = round;
     const toy = countingPictures[world];
     const unit = counters[toy] + meanings[toy];
     const plural = toy === 'F' ? 'fish' : words[toy] + 's';
     const showTotal = !!feedback || counted.length === sum;
-    function count(index) {
-        if (counted.includes(index)) return onCount(counted.indexOf(index) + 1);
-        setCounted([...counted, index]);
-        onCount(counted.length + 1);
-    }
     function group(size, start) {
         return <div className="add-group" data-size={size}>
             {Array.from({ length: size }, (_, i) => {
@@ -170,7 +177,7 @@ function Addition({ round, t, text, counted, setCounted, onRepeat, onCount }) {
     }
     return <div className={'add-board' + (golden ? ' golden' : '')}>
         <button className="add-question" aria-label={feedback ? undefined : t('Hear again. ', '再听一遍。') + text}
-            onClick={() => { setCounted([]); onRepeat(); }} disabled={!!feedback}>
+            onClick={onRepeat} disabled={!!feedback}>
             {golden && <em><Icon name="star"/>×2</em>}
             {showTotal ? t(`${sum} ${plural} in all!`, `一共 ${sum} ${unit}！`) : t('How many in all?', `一共有几${unit}？`)}
             {!feedback && <Icon name="speaker"/>}
@@ -185,18 +192,122 @@ function Addition({ round, t, text, counted, setCounted, onRepeat, onCount }) {
     </div>;
 }
 
+function Basket({ toy, taken, target }) {
+    return <div className="basket" aria-hidden="true">
+        <svg viewBox="0 0 120 110">
+            <path d="M20 56C20 -6 100 -6 100 56" fill="none" stroke="#a05129" strokeWidth="12"/>
+            <path d="M20 55C20 -7 100 -7 100 55" fill="none" stroke="#ffbf50" strokeWidth="6"/>
+            <ellipse cx="60" cy="53" rx="53" ry="11" fill="#863528"/>
+        </svg>
+        <div className="packed">
+            {taken.map(i => <span key={i}><Picture letter={toy}/></span>)}
+        </div>
+        <svg viewBox="0 0 120 110">
+            <path d="M10 55H110L100 92Q98 102 88 102H32Q22 102 20 92Z" fill="#ffa538" stroke="#9d4727" strokeWidth="5"/>
+            <path d="M17 73H103M21 88H99M31 59L38 99M89 59L82 99M60 59V99" fill="none" stroke="#db7228" strokeWidth="5"/>
+            <rect x="5" y="47" width="110" height="14" rx="7" stroke="#9d4727" fill="#ffdb6a" strokeWidth="4"/>
+        </svg>
+        <b>{taken.length} / {target}</b>
+    </div>;
+}
+
+function Subtraction({ round, t, text, taken, take, counted, count, onRepeat }) {
+    const { left, right, difference, world, feedback, golden } = round;
+    const basket = useRef(null);
+    const toy = countingPictures[world];
+    const unit = counters[toy] + meanings[toy];
+    const name = n => words[toy] + (n === 1 || toy === 'F' ? '' : 's');
+    const taking = taken.length < right;
+    const solved = !!feedback || (!taking && counted.length === difference);
+    const more = right - taken.length;
+    const heading = taking && taken.length ? t(`Take away ${more} more`, `再拿走 ${more} ${unit}`) :
+        taking ? t(`Take away ${right} ${name(right)}`, `拿走 ${right} ${unit}`) :
+        !solved ? t('How many are left?', `还剩几${unit}？`) :
+        difference ? t(`${difference} ${name(difference)} left!`, `还剩 ${difference} ${unit}！`) : t('All gone!', '一个也不剩啦！');
+
+    function move(button, index) {
+        if (!taking) return count(index);
+        const item = button.getBoundingClientRect();
+        const bin = basket.current.getBoundingClientRect();
+        button.style.setProperty('--dx', bin.left + bin.width / 2 - item.left - item.width / 2 + 'px');
+        button.style.setProperty('--dy', bin.top + bin.height * .35 - item.top - item.height / 2 + 'px');
+        take(index);
+    }
+
+    return <div className={'add-board sub-board' + (golden ? ' golden' : '')}>
+        <button className="add-question" disabled={!!feedback} onClick={onRepeat}
+            aria-label={feedback ? undefined : t('Try this again. ', '再试一遍。') + text}>
+            {golden && <em><Icon name="star"/>×2</em>}
+            {heading}
+            {!feedback && <Icon name="speaker"/>}
+        </button>
+        <div className="sub-pictures" data-taking={taking}>
+            {feedback && difference > 0 ? <IllustratedSum toy={toy} left={difference} sum={difference}/> :
+                <div className="sub-tray" style={{ '--columns': Math.min(5, Math.max(3, left)), '--rows': Math.ceil(left / 5) }}>
+                    {Array.from({ length: left }, (_, i) => {
+                        const removed = taken.includes(i);
+                        const number = counted.indexOf(i) + 1;
+                        const label = removed ? t('In the basket', '已放进篮子') :
+                            taking ? t('Take away ' + words[toy], '拿走' + meanings[toy]) :
+                            number ? t(`Counted ${number}`, `已数到 ${number}`) : t('Count this ' + words[toy], '数一数' + meanings[toy]);
+                        return <button key={i} className="sub-object" disabled={removed || !!feedback} data-taken={removed}
+                            aria-label={label} aria-pressed={!!number} onClick={e => move(e.currentTarget, i)}>
+                            <Picture letter={toy}/>
+                            {!i && !taken.length && <span className="tap-hint" aria-hidden="true">
+                                <svg viewBox="0 0 56 68" fill="white" stroke="#183661" strokeWidth="3" strokeLinejoin="round">
+                                    <path d="M19 55C13 48 8 40 4 34Q0 24 10 26L17 33V8C17 1 27 1 27 8V21Q32 16 37 23Q42 20 46 26Q54 25 53 34L48 55Z"/>
+                                    <rect x="16" y="53" width="34" height="12" rx="5" fill="#49baff"/>
+                                </svg>
+                            </span>}
+                            {!!number && <b>{number}</b>}
+                        </button>;
+                    })}
+                </div>}
+            <Icon name={taking ? 'arrow' : 'check'}/>
+            <div ref={basket} className="basket-slot" role="status"
+                aria-label={t(`${taken.length} of ${right} in the basket`, `篮子里放了 ${taken.length} ${unit}，共要放 ${right} ${unit}`)}>
+                <Basket toy={toy} taken={taken} target={right}/>
+            </div>
+        </div>
+        <div className="equation" aria-live="polite">
+            <b>{left}</b> − <b>{right}</b> = <strong className={solved ? 'solved' : ''}>{solved ? difference : '?'}</strong>
+        </div>
+    </div>;
+}
+
 export function Lesson({ round, trip, t, onRepeat, onChoose, onCount }) {
     const { mode, letter, options, sequence, missed, feedback } = round;
     const { prompt, text } = promptFor(round, t);
     const [counted, setCounted] = useState([]);
-    const math = mode === 'add';
+    const [taken, setTaken] = useState([]);
+    const subtract = mode === 'sub';
+    const math = mode === 'add' || subtract;
+    const taking = subtract && taken.length < round.right;
+    const target = math ? round.sum ?? round.difference : letter;
+    function count(index) {
+        if (counted.includes(index)) return onCount(counted.indexOf(index) + 1);
+        setCounted([...counted, index]);
+        onCount(counted.length + 1);
+    }
+    function take(index) {
+        setTaken([...taken, index]);
+        onCount(taken.length + 1, true);
+    }
+    function replay() {
+        setCounted([]);
+        setTaken([]);
+        onRepeat();
+    }
     const hint = trip.misses >= 2;
     const retry = hint ? t('Follow the glow!', '试试发光的那个！') : t('Try again!', '别急，再试试。');
-    const instruction = math && counted.length === round.sum ? t('Choose the total!', '选出总数！') :
-        trip.misses ? retry : math ? t('Tap to count!', '点一点，数一数') : '';
-    return <section id="lesson" aria-label={math ? t('Add it up', '趣味加法') : t('Play', '开始游戏')}>
-        {math ? <Addition round={round} t={t} text={text} counted={counted} setCounted={setCounted}
-            onCount={onCount} onRepeat={onRepeat}/> :
+    const instruction = taking ? t('Tap to fill the basket!', '点图放进篮子') :
+        !subtract && counted.length === round.sum ? t('Choose the total!', '选出总数！') :
+        trip.misses ? retry : subtract && counted.length === target ? t('Pick the answer!', '选出答案！') :
+        math ? t('Tap to count!', '点一点，数一数') : '';
+    return <section id="lesson" aria-label={subtract ? t('Take away', '趣味减法') : math ? t('Add it up', '趣味加法') : t('Play', '开始游戏')}>
+        {subtract ? <Subtraction round={round} t={t} text={text} counted={counted} count={count}
+            taken={taken} take={take} onRepeat={replay}/> :
+        math ? <Addition round={round} t={t} text={text} counted={counted} count={count} onRepeat={replay}/> :
         <button id="prompt" className={round.golden ? 'golden' : ''} onClick={onRepeat} aria-label={t('Hear again. ', '再听一遍。') + text}>
             {round.golden && <em><Icon name="star"/>×2</em>}
             <span>{prompt}</span>
@@ -208,10 +319,10 @@ export function Lesson({ round, trip, t, onRepeat, onChoose, onCount }) {
         <div id="options">
             {options.map(l => {
                 const drawing = mode === 'picture';
-                const status = missed.includes(l) ? 'missed' : l !== (math ? round.sum : letter) ? '' :
+                const status = missed.includes(l) ? 'missed' : l !== target ? '' :
                     feedback ? 'right' : hint ? 'hint' : '';
                 return <button key={l} className={`tile choice ${drawing ? 'drawing' : ''} ${status}`}
-                    data-option={l} disabled={missed.includes(l)} onClick={() => onChoose(l)}>
+                    data-option={l} disabled={taking || missed.includes(l)} onClick={() => onChoose(l)}>
                     {drawing ? <>
                         <Picture letter={l} /><span lang="en">{words[l]}</span>
                         {t(null, <small>{meanings[l]}</small>)}
@@ -226,20 +337,21 @@ export function Lesson({ round, trip, t, onRepeat, onChoose, onCount }) {
 export function Finish({ name, trip, round, together, t, onNext, onHome, onGift }) {
     const { world: i, mode, opened, unlock } = round;
     const hunt = mode === 'find';
+    const math = mode === 'add' || mode === 'sub';
     const next = hunt ? arcadeName((i + 1) % worlds.length, t) : worlds[i + 1] ?
         t('Next stop · ' + place(i + 1, t), '下一站 · ' + place(i + 1, t)) : t('Ride again', '再玩一次');
     const label = hunt ? arcadeName(i, t) : place(i, t);
     const message = unlock ? t(outfit(i + 1, t) + ' outfit unlocked', '解锁了「' + outfit(i + 1, t) + '」服装') :
         together ? t('Great teamwork!', '合作真棒！') : t('Great job, ' + name + '!', name + '，真棒！');
     return <section id="finish" aria-live="polite">
-        <div className="prize"><Picture letter={mode === 'add' ? countingPictures[i] : worlds[i].sticker} /></div>
+        <div className="prize"><Picture letter={math ? countingPictures[i] : worlds[i].sticker} /></div>
         <h2>{t(label + ' complete!', label + '完成啦！')}</h2>
         <p><Icon name="star" /> +{trip.earned} · {message}</p>
         {opened ? <p className="opened"><Icon name="present"/>{t('+' + opened + ' stars & 1 fish', '+' + opened + ' 颗星和 1 条小鱼')}
             {together && t(' each', '（每人）')}</p> :
             <button className="pill open-gift" onClick={onGift}><Icon name="present"/>{t('Open present', '拆礼物')}</button>}
         <button className="tile find" onClick={onNext}>{next} <Icon name="arrow" /></button>
-        <button className="pill" onClick={onHome}>{mode === 'add' ? t('Choose level', '选择关卡') : t('Choose activity', '选择游戏')}</button>
+        <button className="pill" onClick={onHome}>{math ? t('Choose level', '选择关卡') : t('Choose activity', '选择游戏')}</button>
     </section>;
 }
 

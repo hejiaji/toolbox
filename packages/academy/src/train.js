@@ -21,8 +21,8 @@ function Wheel({ x, y = 104, scale = 1 }) {
 
 function Wagon({ paint: [color, rim], letter, skin }) {
     // Lobby and resumed letters are already in place when the wagon mounts.
-    const startedEmpty = useRef(!letter).current;
-    return <span aria-hidden="true" className={startedEmpty && letter ? 'wagon loaded' : 'wagon'}>
+    const startedEmpty = useRef(letter == null).current;
+    return <span aria-hidden="true" className={startedEmpty && letter != null ? 'wagon loaded' : 'wagon'}>
         <svg viewBox="0 0 140 124">
             <rect y="82" width="144" height="10" rx="3" fill="#30304a"/>
             <rect x="10" y="20" width="120" height="80" rx="15" fill={color} stroke={rim} strokeWidth="5"/>
@@ -34,8 +34,8 @@ function Wagon({ paint: [color, rim], letter, skin }) {
             {skin === 'rainbow' && <path fill="white" d="M8 86Q5 73 15 74Q18 63 27 73Q36 71 38 86ZM103 86Q100 75 109 76Q115 63 123 71Q135 68 133 86Z"/>}
             {skin === 'rocket' && <path fill="#50e8ff" d="M14 32L24 26V71L14 78Z M116 26L126 32V78L116 71Z M35 8H104V14H35Z"/>}
             <Wheel x={34}/><Wheel x={106}/>
-            <text x="70" y="73" textAnchor="middle" fill={rim} fontSize="59" opacity={letter ? 1 : .3}>
-                {letter || '·'}
+            <text x="70" y="73" textAnchor="middle" fill={rim} fontSize="59" opacity={letter != null ? 1 : .3}>
+                {letter ?? '·'}
             </text>
         </svg>
     </span>;
