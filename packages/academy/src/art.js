@@ -1,6 +1,13 @@
 import React from "react";
 
 const icons = {
+    puzzle: <path d="M4 5H12C9 -1 23 -1 20 5H27V13C34 9 34 23 27 20V27H20C24 20 9 20 12 27H4V20C11 24 11 9 4 13Z"
+        fill="#b688ff" stroke="#54249d" strokeWidth="2" transform="translate(0 1)"/>,
+    bulb: <g stroke="#784017" strokeWidth="2">
+        <path d="M12 23C12 19 6 18 6 11A10 10 0 1 1 26 11C26 18 20 19 20 23Z" fill="#ffda42"/>
+        <path d="M12 24H20V27L17 30H15L12 27Z" fill="#87d5ff"/>
+        <path d="M10 11Q10 7 15 6" stroke="white" strokeWidth="3"/>
+    </g>,
     shop: <g stroke="#473469" strokeWidth="1.8">
         <rect x="5" y="11" width="22" height="17" rx="2" fill="#ffce53"/>
         <path d="M10 28V18H17V28" fill="#ac6554"/><path d="M20 18H25V23H20Z" fill="#7ef1ff"/>

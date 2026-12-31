@@ -79,7 +79,7 @@ export function migrateHunts(state) {
     return state;
 }
 
-function shuffle(letters, cycle = false) {
+export function shuffle(letters, cycle = false) {
     const bag = [...letters];
     for (let i = bag.length - 1; i > 0; i--) {
         // A single cycle (Sattolo's shuffle) keeps matching letters off the same row.
@@ -154,6 +154,11 @@ export function board(player, mode, world = player.world, trips = player.trips) 
     return trip;
 }
 
+export function letterSequence(letter) {
+    const first = Math.max(0, Math.min(alphabet.length - 3, alphabet.indexOf(letter) - 1));
+    return alphabet.slice(first, first + 3);
+}
+
 export function question(player, trip, mode, world = player.world) {
     if (mode === 'add' || mode === 'sub') {
         const result = trip.deck[trip.index];
@@ -181,8 +186,7 @@ export function question(player, trip, mode, world = player.world) {
         }
         return { letter, options: shuffle([letter, ...others.slice(0, count - 1)]) };
     }
-    const first = Math.max(0, Math.min(alphabet.length - 3, alphabet.indexOf(letter) - 1));
-    const sequence = alphabet.slice(first, first + 3);
+    const sequence = letterSequence(letter);
     const pool = [...worlds[world].letters].filter(l => (
         l !== letter && (mode !== 'gap' || !sequence.includes(l))
     ));
