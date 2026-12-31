@@ -1,29 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { alphabet, shuffle } from './lessons';
+import { alphabet, numbers, shuffle } from './lessons';
 import { Icon } from './Artwork';
 
-export function newPuzzle(count = 3, previous = []) {
-    // Leave both neighbours visible, including the two-letter clues for A and Z.
+export function newPuzzle(count = 3, previous = [], sequence = alphabet) {
+    // Number clues use the immediate neighbours. ABC recordings also need
+    // both B and C beside A, and both X and Y beside Z.
+    const spacing = sequence === alphabet ? 3 : 2;
     const pieces = [];
-    const choices = shuffle(alphabet).sort((a, b) => Number(previous.includes(a)) - Number(previous.includes(b)));
-    for (const letter of choices) {
-        const index = alphabet.indexOf(letter);
-        if (pieces.every(l => Math.abs(alphabet.indexOf(l) - index) >= 3)) pieces.push(letter);
+    const choices = shuffle(sequence).sort((a, b) => Number(previous.includes(a)) - Number(previous.includes(b)));
+    for (const item of choices) {
+        const index = sequence.indexOf(item);
+        if (pieces.every(p => Math.abs(sequence.indexOf(p) - index) >= spacing)) pieces.push(item);
         if (pieces.length === Math.min(count, 6)) break;
     }
     // The tray should never reveal the answers from left to right.
-    if (pieces.every((l, i) => !i || l > pieces[i - 1])) pieces.push(pieces.shift());
+    if (pieces.every((p, i) => !i || sequence.indexOf(p) > sequence.indexOf(pieces[i - 1]))) pieces.push(pieces.shift());
     return { open: true, pieces, placed: [] };
 }
 
-function clue(letter, t) {
-    const i = alphabet.indexOf(letter);
-    if (!i) return t('Before B', 'B 前面');
-    if (i === alphabet.length - 1) return t('After Y', 'Y 后面');
-    return t(`Between ${alphabet[i - 1]} and ${alphabet[i + 1]}`, `${alphabet[i - 1]} 和 ${alphabet[i + 1]} 中间`);
+export function clue(item, t, sequence = alphabet) {
+    const i = sequence.indexOf(item);
+    const before = sequence[i - 1], after = sequence[i + 1];
+    if (!before) return t(`Before ${after}`, `${after} 前面`);
+    if (!after) return t(`After ${before}`, `${before} 后面`);
+    return t(`Between ${before} and ${after}`, `${before} 和 ${after} 中间`);
 }
 
-export function AlphabetPuzzle({ puzzle, t, paused, onListen, onClue, onPlace, onWrong, onNext }) {
+export function SequencePuzzle({ puzzle, sequence = alphabet, t, paused, onListen, onClue, onPlace, onWrong, onNext }) {
+    const numeric = sequence === numbers;
     const { pieces, placed } = puzzle;
     const [piece, selectPiece] = useState(null);
     const [gap, selectGap] = useState(null);
@@ -130,14 +134,21 @@ export function AlphabetPuzzle({ puzzle, t, paused, onListen, onClue, onPlace, o
     }
 
     const title = complete ? t('You did it!', '拼好啦！') : wrong ? t('Try again!', '再试一次！') :
-        piece ? t(`Where does ${piece} go?`, `${piece} 放在哪里？`) : gap ? clue(gap, t) :
+        piece ? t(`Where does ${piece} go?`, `${piece} 放在哪里？`) : gap ? clue(gap, t, sequence) :
+        numeric ? t('Drag or tap a number', '拖动或点选数字') :
         t('Drag or tap a letter', '拖动或点选字母');
-    return <section id="learn" className="alphabet-puzzle" aria-label={t('ABC puzzle', '字母拼图')}
+    const helpButton = <button className="tile puzzle-hint" disabled={paused} onClick={help}
+        aria-label={t('Hint', '提示')}>
+        <Icon name="bulb"/><span>{t('Hint', '提示')}</span>
+    </button>;
+    return <section id="learn" className={numeric ? 'alphabet-puzzle number-puzzle' : 'alphabet-puzzle'}
+        aria-label={numeric ? t('Number puzzle', '数字拼图') : t('ABC puzzle', '字母拼图')}
         onKeyDown={e => { if (e.key === 'Escape') clear(); }}>
         <div className="piece-tray">
             <div className="puzzle-title" role="status">
                 <span>{title}</span>
                 <b>{placed.length} / {pieces.length}</b>
+                {numeric && !complete && helpButton}
             </div>
             {complete ? <button className="tile puzzle-next" onClick={onNext}>
                 {t('Next puzzle', '下一题')} <Icon name="arrow"/>
@@ -156,8 +167,8 @@ export function AlphabetPuzzle({ puzzle, t, paused, onListen, onClue, onPlace, o
             </div>}
         </div>
         <div className="keys">
-            {[...alphabet].map(l => remaining.includes(l) ?
-                <button className="tile puzzle-gap" key={l} data-gap={l} aria-label={clue(l, t)}
+            {[...sequence].map(l => remaining.includes(l) ?
+                <button className="tile puzzle-gap" key={l} data-gap={l} aria-label={clue(l, t, sequence)}
                     aria-pressed={gap === l} data-hint={hint === l} data-over={drag?.target === l}
                     data-wrong={wrong?.target === l} disabled={paused} onClick={() => tapGap(l)}>
                     <span>?</span>
@@ -166,11 +177,9 @@ export function AlphabetPuzzle({ puzzle, t, paused, onListen, onClue, onPlace, o
                     lang="en" onClick={() => onListen(l)}>
                     <span>{l}</span>{placed.includes(l) && <Icon name="check"/>}
                 </button>)}
-            {complete ? <div className="puzzle-stars" aria-hidden="true">
+            {!numeric && (complete ? <div className="puzzle-stars" aria-hidden="true">
                 <Icon name="star"/><Icon name="star"/><Icon name="star"/>
-            </div> : <button className="tile puzzle-hint" disabled={paused} onClick={help}>
-                <Icon name="bulb"/><span>{t('Hint', '提示')}</span>
-            </button>}
+            </div> : helpButton)}
         </div>
         {drag && <div aria-hidden="true" className="tile puzzle-piece floating" lang="en"
             style={{ left: drag.x, top: drag.y }}><span>{piece}</span></div>}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { characters } from './characters/character';
-import { alphabet, worlds, newPlayer, board, question, answer, cleared, migrateHunts, mathStation, letterSequence } from './lessons';
+import { alphabet, numbers, worlds, newPlayer, board, question, answer, cleared, migrateHunts, mathStation, letterSequence } from './lessons';
 import { place, starsLabel } from './labels';
 import { words } from './pictures';
 import { promptFor, compliment, wordExample } from './prompts';
@@ -13,10 +13,11 @@ import { useMenuUpdates, version } from './offline';
 import { Arcade } from './Arcade';
 import { LetterTracks } from './LetterTracks';
 import { Connect } from './Connect';
-import { AlphabetPuzzle, newPuzzle } from './AlphabetPuzzle';
+import { SequencePuzzle, newPuzzle, clue } from './AlphabetPuzzle';
+import { LearnNumbers } from './LearnNumbers';
 import { items } from './Buddy';
 import { Moment, HidingAnimal } from './Extras';
-import { animals, family, collect, finishTrip, openGift, equipItem } from './rewards';
+import { animals, family, collect, collectNumber, finishTrip, openGift, equipItem } from './rewards';
 
 const key = 'ns-academy:abc:1';
 const translate = lang => (en, zh) => lang === 'zh' ? zh : en;
@@ -51,8 +52,8 @@ export function Academy() {
     const [sheet, setSheet] = useState(null);
     const [subject, setSubject] = useState(null);
     const [round, setRound] = useState(null);
-    // Free play is independent of the saved trips. The most recent letter comes last.
-    const [explored, setExplored] = useState('');
+    // Free play keeps whole tiles in order, including two-digit numbers.
+    const [explored, setExplored] = useState(null);
     const [puzzle, setPuzzle] = useState(null);
     const puzzling = puzzle?.open;
     const puzzleDone = puzzling && puzzle.placed.length === puzzle.pieces.length;
@@ -68,6 +69,9 @@ export function Academy() {
     const name = characters[active].label;
     const trips = together ? state.shared || {} : player.trips;
     const math = subject === 'math';
+    const sequence = math ? numbers : alphabet;
+    const learnTitle = math ? t('Learn numbers', '认识数字') : t('Learn ABCs', '认识字母');
+    const puzzleTitle = math ? t('Number puzzle', '数字拼图') : t('ABC puzzle', '字母拼图');
     const station = round?.world ?? (math ? mathStation(trips) : player.world);
     const world = worlds[station];
     const trip = round && trips[station + round.mode];
@@ -125,7 +129,7 @@ export function Academy() {
         setMoment(null);
         setSheet(null);
         setRunning(false);
-        setExplored('');
+        setExplored(null);
         setPuzzle(null);
         setRound(null);
         react('idle');
@@ -205,14 +209,13 @@ export function Academy() {
         react(letter === 'S' ? 'dance' : 'win', letter === 'J' ? undefined : Number(letter === 'N'));
     }
 
-    function explore(letter) {
-        const recent = explored.replace(letter, '') + letter;
-        setExplored(recent);
+    function explore(item) {
+        setExplored([...(explored || []).filter(value => value !== item), item]);
         const next = window.structuredClone(state);
-        const complete = collect(next.players[active], letter);
+        const complete = math ? collectNumber(next.players[active], item) : collect(next.players[active], item);
         save(next);
         setMoment(null);
-        if (complete) celebrate('alphabet', null, 10);
+        if (complete) celebrate(math ? 'numbers' : 'alphabet', null, 10);
         return complete;
     }
 
@@ -227,25 +230,53 @@ export function Academy() {
         else react('happy');
     }
 
+    function hearNumber(value, language = lang) {
+        return speak(language, ['count' + value], value);
+    }
+
+    function learnNumber(value) {
+        const complete = explore(value);
+        hearNumber(value);
+        if (complete) play('finish');
+        react(complete ? 'win' : 'happy');
+    }
+
+    function openNumbers(asPuzzle) {
+        if (!asPuzzle) return learnNumber('1');
+        setExplored([]);
+        switchPuzzle();
+    }
+
     function switchPuzzle() {
         stop();
         play('tap');
         setMoment(null);
         react('idle');
-        setPuzzle(puzzle ? { ...puzzle, open: !puzzling } : newPuzzle());
+        if (math && puzzling && !explored.length) learnNumber('1');
+        setPuzzle(puzzle ? { ...puzzle, open: !puzzling } : newPuzzle(3, [], sequence));
     }
 
-    function placePiece(letter) {
-        const placed = [...puzzle.placed, letter];
+    function puzzleClue(item) {
+        if (!math) return narrate(lang, { mode: 'gap', letter: item, sequence: letterSequence(item) });
+        const position = clue(item, t, numbers);
+        speak(lang, ['numGap' + item], t(`What comes ${position.toLowerCase()}?`, `${position}是几？`));
+    }
+
+    function placePiece(item) {
+        const placed = [...puzzle.placed, item];
         setPuzzle({ ...puzzle, placed });
-        const win = explore(letter) || placed.length === puzzle.pieces.length;
-        const { keys, text } = compliment('gap', letter, null, t);
-        speak(lang, keys, text);
+        const win = explore(item) || placed.length === puzzle.pieces.length;
+        if (math) hearNumber(item);
+        else {
+            const { keys, text } = compliment('gap', item, null, t);
+            speak(lang, keys, text);
+        }
         play(win ? 'finish' : 'happy');
         react(win ? 'win' : 'happy');
     }
 
     function example(language, letter = explored.at(-1)) {
+        if (math) return hearNumber(letter, language);
         const { keys, text } = wordExample(letter, translate(language));
         if (language === 'zh') keys.unshift('letter' + letter);
         speak(language, keys, text);
@@ -375,7 +406,7 @@ export function Academy() {
     if (running) return <Adventure state={state} save={save} t={t} together={together}
         onHome={home} onLanguage={changeLanguage} onSound={toggleSound}/>;
 
-    return <main id="game" data-page={page} data-mode={round?.mode} aria-label="NS Academy">
+    return <main id="game" data-subject={subject} data-page={page} data-mode={round?.mode} aria-label="NS Academy">
         <div id="landscape" style={{ backgroundImage: `url(${world.name.toLowerCase()}.svg)` }} />
         <div id="stage">
             <header>
@@ -388,9 +419,9 @@ export function Academy() {
                     <Icon name="home" />
                 </button>}
                 {explored && <button id="puzzle-toggle" className="pill" onClick={switchPuzzle}
-                    aria-label={puzzling ? t('Learn ABCs', '认识字母') : t('ABC puzzle', '字母拼图')}>
-                    {puzzling ? <><span aria-hidden="true">Aa</span>{t('Learn', '认识字母')}</> :
-                        <><Icon name="puzzle"/>{t('Puzzle', '字母拼图')}</>}
+                    aria-label={puzzling ? learnTitle : puzzleTitle}>
+                    {puzzling ? <><span aria-hidden="true">{math ? '123' : 'Aa'}</span>{t('Learn', learnTitle)}</> :
+                        <><Icon name="puzzle"/>{t('Puzzle', puzzleTitle)}</>}
                 </button>}
                 {page === 'home' && <>
                     <button id="team" className="pill" aria-pressed={together} onClick={() => {
@@ -433,15 +464,15 @@ export function Academy() {
                 }}/>}
             {page === 'home' && <>
                 {!subject ? <Subjects t={t} onSelect={chooseSubject}/> :
-                    math ? <MathLobby t={t} trips={trips} onStart={start}/> :
+                    math ? <MathLobby t={t} trips={trips} onStart={start} onNumbers={openNumbers}/> :
                     <Lobby player={player} trips={trips} t={t} onMap={() => showSheet('map')}
                         onLearn={() => learn('A')} onHunt={() => showSheet('hunt')} onStart={start}
                         onRun={() => { stop(); setRunning(true); }}
                         progress={together ? state.teamRun : player.run} />}
                 {!player.animals?.includes(station) && <HidingAnimal world={station} t={t} onFind={findAnimal}/>}
             </>}
-            {puzzling && <AlphabetPuzzle puzzle={puzzle} t={t} paused={!!sheet} onListen={hearLetter}
-                onClue={letter => narrate(lang, { mode: 'gap', letter, sequence: letterSequence(letter) })}
+            {puzzling && <SequencePuzzle puzzle={puzzle} sequence={sequence} t={t} paused={!!sheet}
+                onListen={math ? hearNumber : hearLetter} onClue={puzzleClue}
                 onPlace={placePiece} onWrong={() => {
                     play('retry');
                     react('sad');
@@ -450,10 +481,14 @@ export function Academy() {
                     stop();
                     play('tap');
                     react('idle');
-                    setPuzzle(newPuzzle(puzzle.pieces.length + 1, puzzle.pieces));
+                    setPuzzle(newPuzzle(puzzle.pieces.length + 1, puzzle.pieces, sequence));
                 }}/>}
-            {page === 'learn' && !puzzling && <Learn explored={explored} t={t} sound={sound} onLearn={learn}
-                onSong={song} onExample={letter => sound ? example(lang, letter) : toggleSound()} />}
+            {page === 'learn' && !puzzling && (math ?
+                <LearnNumbers key={lang + sound} current={explored.at(-1)} found={player.numbers || []} t={t}
+                    sound={sound} paused={!!sheet} onLearn={learnNumber} onHear={hearNumber} onStop={stop}
+                    onReplay={() => sound ? example(lang) : toggleSound()}/> :
+                <Learn explored={explored} t={t} sound={sound} onLearn={learn}
+                    onSong={song} onExample={letter => sound ? example(lang, letter) : toggleSound()} />)}
             {page === 'lesson' && round.mode === 'pair' && <Connect round={round} t={t}
                 onListen={hearLetter} onChoose={choose} paused={!!sheet} onRepeat={letter => {
                     if (!letter) return repeat();
@@ -477,15 +512,15 @@ export function Academy() {
                 onHome={home} onNext={advance} onGift={gift} />}
             {moment && <Moment key={reaction.id} event={moment} t={t}/>}
         </div>
-        {!defending && <Train key={puzzling ? puzzle.pieces.join('') : explored ? 'learn' : round?.train ?? 'lobby'}
+        {!defending && <Train key={puzzling ? puzzle.pieces.join('-') : explored ? 'learn' : round?.train ?? 'lobby'}
             letters={puzzling ? puzzle.placed : explored ? explored.slice(-6) : round ? round.deck.slice(0, trip.index) :
                 !subject ? 'ABC123' : math ? '12345' : world.letters.slice(0, 6)}
             total={puzzling ? puzzle.pieces.length : explored ? 6 : round?.deck.length} depart={round?.last}
             gear={trainGear} owned={player.owned} t={t} happy={locked || puzzleDone || !!moment}
             onPet={page === 'home' ? () => showSheet('pet') : undefined}/>}
         {page === 'home' && <small className="academy-version">{version}</small>}
-        {(locked || page === 'finish' || moment?.bonus || (puzzling ? puzzleDone : explored.length === alphabet.length)) &&
-            <Confetti key={page + (moment?.type || '')} big={!locked || round.last || !!moment?.bonus} />}
+        {(locked || page === 'finish' || moment?.bonus || (puzzling ? puzzleDone : explored?.length === sequence.length)) &&
+            <Confetti key={'confetti-' + page + (moment?.type || '')} big={!locked || round.last || !!moment?.bonus} />}
         <Sheets sheet={sheet} state={state} turn={turn} saved={saved} t={t} onSelect={select} subject={subject}
             onBuy={buy} onFeed={feed} onGift={!round ? gift : undefined}
             onReplay={letter => { setSheet(null); example(lang, letter); }}

@@ -1,4 +1,4 @@
-import { alphabet, cleared } from './lessons';
+import { alphabet, numbers, cleared } from './lessons';
 
 export const family = 'JNS';
 export const animals = 'BFLPTC';
@@ -16,6 +16,15 @@ export function collect(player, letter) {
     if (album.includes(letter)) return false;
     player.album = album + letter;
     if (player.album.length !== alphabet.length) return false;
+    player.stars += 10;
+    return true;
+}
+
+export function collectNumber(player, number) {
+    const found = player.numbers ??= [];
+    if (found.includes(number)) return false;
+    found.push(number);
+    if (found.length !== numbers.length) return false;
     player.stars += 10;
     return true;
 }

@@ -1,4 +1,6 @@
 export const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// Keep two-digit tiles intact and use the same values as the drag targets.
+export const numbers = Array.from({ length: 20 }, (_, i) => String(i + 1));
 
 export const worlds = [
     { name: 'Forest', letters: 'ABCDE', sticker: 'B' },

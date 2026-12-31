@@ -62,6 +62,7 @@ export function Moment({ event, t }) {
         S: t('Dance with Saiya!', '和赛亚一起跳舞！'),
         gift: t('Surprise!', '惊喜！'),
         alphabet: t('All 26 letters!', '集齐了 26 个字母！'),
+        numbers: t('All 20 numbers!', '集齐了 20 个数字！'),
         animal: t('You found me!', '找到我啦！'),
     };
     return <aside role="status" className={'moment moment-' + type}>

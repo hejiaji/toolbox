@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { characters } from './characters/character.js';
 import { outfits } from './characters/outfits.js';
-import { alphabet, worlds, cleared, unlocked, countingPictures } from './lessons';
+import { alphabet, numbers, worlds, cleared, unlocked, countingPictures } from './lessons';
 import { Icon, Avatar, Picture } from './Artwork';
 import { place, range, outfit, starsLabel } from './labels';
 import { Shop } from './Buddy';
@@ -78,6 +78,7 @@ function Progress({ player, t, saved, onReplay, onGift, subject, trips }) {
         </div>
         <p><Icon name="star" /> {starsLabel(player, t)} · {t(`${hits} right on the first try`, `一次答对 ${hits} 题`)}</p>
         {subject !== 'abc' && sums > 0 && <p>{t('First try', '一次答对')} · {t('Addition', '加法')} {additions} · {t('Subtraction', '减法')} {subtractions}</p>}
+        {math && <p>{t('Numbers collected', '已收集的数字')} · {player.numbers?.length || 0}/{numbers.length}</p>}
         {math && onGift && player.gifts > 0 && <button className="pill" onClick={onGift}>
             <Icon name="present"/>{t('Open a present', '拆礼物')} · {player.gifts}
         </button>}

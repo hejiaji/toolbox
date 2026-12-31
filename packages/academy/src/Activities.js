@@ -53,10 +53,18 @@ function MathRoute({ mode, t, trips, onStart }) {
     </div>;
 }
 
-export function MathLobby({ t, trips, onStart }) {
+export function MathLobby({ t, trips, onStart, onNumbers }) {
     return <section id="lobby" className="math">
         <h1 aria-label={t('123 Math', '数学列车')}><Logo subject="math" zh={t(false, true)}/></h1>
         <div className="math-routes">
+            <nav className="number-activities" aria-label={t('Numbers 1 to 20', '数字 1 到 20')}>
+                <button className="tile learn-numbers" onClick={() => onNumbers(false)}>
+                    <b aria-hidden="true">123</b><span>{t('Learn numbers', '认识数字')}</span>
+                </button>
+                <button className="tile number-puzzle-start" onClick={() => onNumbers(true)}>
+                    <Icon name="puzzle"/><span>{t('Number puzzle', '数字拼图')}</span>
+                </button>
+            </nav>
             <MathRoute mode="add" t={t} trips={trips} onStart={onStart}/>
             <MathRoute mode="sub" t={t} trips={trips} onStart={onStart}/>
         </div>
