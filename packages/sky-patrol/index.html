@@ -55,9 +55,25 @@
         <symbol id="check" viewBox="0 0 48 48">
             <path d="M6 25L18 37L42 11" stroke="currentColor" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
         </symbol>
-        <symbol id="standard" viewBox="0 0 48 48"><path d="M13 40V15M35 40V15" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></symbol>
+        <symbol id="arrows" viewBox="0 0 48 48"><path d="M4 30V18L24 1L44 18V30L24 13ZM6 47V36L24 19L42 36V47L24 31Z"/></symbol>
+        <symbol id="standard" viewBox="0 0 48 48"><path d="M24 39V8" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></symbol>
         <symbol id="triple" viewBox="0 0 48 48"><path d="M24 31V6M14 40L5 16M34 40L43 16" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></symbol>
         <symbol id="laser" viewBox="0 0 48 48"><path d="M20 1H28L30 34L44 27L35 38L44 44H4L13 38L4 27L18 34Z"/></symbol>
+        <symbol id="ricochet" viewBox="0 0 48 48">
+            <path d="M8 41L40 26L9 9M9 21V8L22 5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="39" cy="26" r="6"/>
+        </symbol>
+        <symbol id="nova" viewBox="0 0 48 48">
+            <path d="M24 0L29 12L42 6L36 19L48 24L36 29L42 42L29 36L24 48L19 36L6 42L12 29L0 24L12 19L6 6L19 12Z"/>
+            <circle cx="24" cy="24" r="7" fill="#fff8b9"/>
+        </symbol>
+        <symbol id="arc" viewBox="0 0 48 48">
+            <path d="M9 8L34 17L13 30L36 40" stroke="currentColor" stroke-width="5" fill="none"/>
+            <circle cx="9" cy="8" r="6"/><circle cx="34" cy="17" r="7"/><circle cx="13" cy="30" r="7"/><circle cx="36" cy="40" r="6"/>
+        </symbol>
+        <symbol id="drones" viewBox="0 0 48 48">
+            <path d="M24 1L36 24L24 19L12 24ZM10 21L20 41L10 37L0 41ZM38 21L48 41L38 37L28 41Z"/>
+        </symbol>
         <symbol id="zap" viewBox="0 0 48 48"><path d="M20 3H40L28 19H41L13 46L20 27H8Z" stroke="#ffec57" stroke-linejoin="round" stroke-width="3"/></symbol>
         <symbol id="lock" viewBox="0 0 48 48"><path d="M13 22V16A11 11 0 0 1 35 16V22" stroke="currentColor" stroke-width="6" fill="none"/><rect x="6" y="18" width="36" height="26" rx="7"/></symbol>
         <symbol id="close" viewBox="0 0 48 48"><path d="M10 10L38 38M38 10L10 38" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></symbol>
@@ -92,13 +108,13 @@
                 <button data-action="endless"><svg><use href="#infinity"/></svg>Endless</button>
                 <button data-action="rush"><svg><use href="#bossMark"/></svg>Boss Rush</button>
             </nav>
-            <div id="offline" role="status"></div>
+            <footer><span id="version"></span><span id="offline" role="status"></span></footer>
         </section>
         <section id="sky" hidden>
             <canvas id="board" aria-label="Drag to fly. Your plane fires automatically."></canvas>
             <div id="hud">
-                <div class="pilot nolan"><div class="avatar"></div><div class="name">NOLAN</div><div class="lives"></div></div>
-                <div class="pilot saiya"><div class="avatar"></div><div class="name">SAIYA</div><div class="lives"></div></div>
+                <div class="pilot nolan"><div class="avatar"></div><div class="name">NOLAN</div><div class="lives"></div><div class="power" role="img"></div></div>
+                <div class="pilot saiya"><div class="avatar"></div><div class="name">SAIYA</div><div class="lives"></div><div class="power" role="img"></div></div>
                 <div class="scorebox"><span id="score">000000</span><div class="lives"></div></div>
                 <button id="pauseGame" class="round right" data-action="pause" aria-label="Pause game"><svg><use href="#pause"/></svg></button>
                 <button class="mission" data-action="missions" aria-label="Choose mission"><svg><use href="#map"/></svg><span></span></button>

@@ -14,6 +14,8 @@ export const worlds = [
 export const worldFor = level => worlds[Math.floor((level - 1) / 4)];
 export const scenery = (world, mode) => world.sky === 'islands' && mode === 'duo' ? 'night' : world.sky;
 export const modes = { solo: 'Solo Patrol', duo: 'Twin Jets' };
+export const maxPower = 6;
+export const powerLabel = power => power === maxPower ? 'MAX' : 'Lv ' + power;
 export const catalog = {
     aircraft: [
         { id: 'classic', name: 'Classic', cost: 0 },
@@ -27,11 +29,15 @@ export const catalog = {
         { id: 'gold', name: 'Gold', cost: 20 },
     ],
     weapon: [
-        { id: 'standard', name: 'Twin shot', cost: 0 },
-        { id: 'triple', name: 'Triple shot', cost: 1 },
-        { id: 'missiles', name: 'Missiles', cost: 7 },
-        { id: 'laser', name: 'Laser', cost: 15 },
-    ],
+        ['standard', 'Standard', 0, ['Single shot', 'Twin shots', 'Three shots', 'Five-way spread', 'Seven-way spread', 'Spread + homing missiles']],
+        ['triple', 'Triple shot', 1, ['Three straight shots', 'Faster fire', 'Piercing center shot', 'Add side volleys', 'Three piercing shots', 'Rapid piercing volleys']],
+        ['missiles', 'Missiles', 7, ['Homing missile', 'Faster reload', 'Twin missiles', 'Quick twin launch', 'Heavier warheads', 'Triple missile salvo']],
+        ['ricochet', 'Ricochet', 10, ['Two bank shots', 'Faster fire', 'Four bank shots', 'Stronger rebounds', 'Six bank shots', 'Rapid rebounds']],
+        ['laser', 'Laser', 15, ['Piercing beam', 'Wider beam', 'Stronger beam', 'Faster pulses', 'Extra-wide beam', 'High-power pulses']],
+        ['nova', 'Nova', 21, ['Explode on impact', 'Larger blast', 'Stronger direct hits', 'Hotter blast', 'Extra-wide blast', 'Heavy shockwave']],
+        ['arc', 'Arc', 27, ['Zap two targets', 'Zap three targets', 'Zap four targets', 'Zap five targets', 'Zap six targets', 'Stronger chain lightning']],
+        ['drones', 'Drones', 35, ['One escort', 'Twin escorts', 'Faster escorts', 'Double drone damage', 'Three escorts', 'Four escorts']],
+    ].map(([id, name, cost, perks]) => ({ id, name, cost, perks })),
 };
 const rewards = Object.values(catalog).flat().filter(item => item.cost).sort((a, b) => a.cost - b.cost);
 export const starSum = book => Object.values(book.ratings).reduce((sum, count) => sum + count, 0);

@@ -1,5 +1,6 @@
 import { drawBoss } from './boss-art.js';
 import { drawBeams, drawHazards, drawMissile } from './effects.js';
+import { powerLabel } from './progress.js';
 export { paintBoss } from './boss-art.js';
 
 // Rectangles in the shared transparent aircraft sheets. Nose is up for players.
@@ -283,17 +284,52 @@ function plane(c, ship, p, i, duo, model, t, w, h, u) {
             c.fill();
         }
     }
-    if (p.boost) {
-        for (const side of [-1, 1]) glow(c, pw * .36 * side, 0, pw * .14, '#fff976');
+    if (p.power > 1) {
+        for (const side of [-1, 1]) glow(c, pw * .36 * side, 0, pw * (.07 + .015 * p.power), '#fff976');
     }
     c.restore();
 }
 
+function escorts(c, art, p, i, w, h, u, t) {
+    const size = .081 * u, color = i ? '#ffac43' : '#34faff';
+    for (const drone of p.drones) {
+        const x = drone.x * w, y = drone.y * h;
+        glow(c, x, y, size * .73, color);
+        jetstream(c, x, y + size * .25, size, color, t, true);
+        sprite(c, art.planes, i ? 'amber' : 'blue', x, y, size);
+    }
+}
+
+const shotColors = { ricochet: '#b690ff', drone: '#45ffbf', pierce: '#51eaff' };
 function drawShot(c, shot, u, w, h, duo) {
-    const color = duo && !shot.owner ? '#1dbfff' : '#ffac13';
+    const color = shotColors[shot.kind] || (duo && !shot.owner ? '#1dbfff' : '#ffac13');
     c.save();
     c.translate(shot.x * w, shot.y * h);
     c.rotate(Math.atan2(shot.vx * w, -shot.vy * h));
+    if (shot.kind === 'nova') {
+        glow(c, 0, 0, .074 * u, '#ff672b');
+        ring(c, 0, 0, .033 * u, '#ff8035', .008 * u);
+        circle(c, 0, 0, .027 * u, '#ffe25a');
+        circle(c, 0, -.005 * u, .017 * u, white);
+        c.restore();
+        return;
+    }
+    if (shot.kind === 'ricochet') {
+        const size = shot.vx ? .012 * u : .018 * u;
+        c.scale(size, size);
+        c.rotate(Math.PI / 4);
+        c.fillStyle = '#6434df';
+        c.fillRect(-1, -1, 2, 2);
+        c.strokeStyle = '#d8bdff';
+        c.lineWidth = .36;
+        c.strokeRect(-1, -1, 2, 2);
+        c.fillStyle = white;
+        c.fillRect(-.5, -.5, 1, 1);
+        c.restore();
+        return;
+    }
+    if (shot.kind === 'pierce') c.scale(1.16, 1.65);
+    if (shot.kind === 'drone') c.scale(.9, .78);
     c.lineCap = 'round';
     c.beginPath();
     c.moveTo(0, -.013 * u);
@@ -318,6 +354,8 @@ export function createScene(canvas, art, game, sky) {
 
     function burst(event) {
         if (event.type === 'special') lightning = .54;
+        if (event.type === 'power') bursts.push({ ...event, life: 1, age: 0 });
+        if (event.type === 'nova') bursts.push({ ...event, life: .31, age: 0 });
         if (['kill', 'damage', 'star', 'hit', 'break', 'won', 'boost', 'shield', 'heart', 'revive', 'block', 'clear', 'shatter'].includes(event.type)) {
             const big = event.type === 'won' || event.type === 'break' || event.type === 'clear';
             const life = big ? 1 : event.type === 'hit' ? .18 : .54;
@@ -350,6 +388,31 @@ export function createScene(canvas, art, game, sky) {
             }
             const x = w * fx.x, y = h * fx.y;
             const pct = fx.age / fx.life;
+            if (fx.type === 'power') {
+                c.save();
+                c.globalAlpha = Math.min(1, (1 - pct) * 3);
+                const size = Math.max(18, u * .045);
+                c.translate(x, y - (.16 + .085 * pct) * u);
+                c.font = size + 'px Lilita, sans-serif';
+                c.textAlign = 'center';
+                c.lineWidth = size * .22;
+                c.strokeStyle = fx.delta > 0 ? '#782e02' : '#650a39';
+                c.fillStyle = fx.delta > 0 ? '#ffe77b' : '#ffb5bb';
+                const label = powerLabel(fx.power);
+                c.strokeText(label, 0, 0);
+                c.fillText(label, 0, 0);
+                c.restore();
+                continue;
+            }
+            if (fx.type === 'nova') {
+                const front = u * fx.r * (1 - (1 - pct) ** 3);
+                c.globalAlpha = 1 - pct;
+                ring(c, x, y, front, '#ff803763', .028 * u);
+                ring(c, x, y, front, '#ffef8c', .006 * u);
+                glow(c, x, y, front * .7, '#ff7b1b');
+                c.globalAlpha = 1;
+                continue;
+            }
             const radius = u * (fx.big ? .24 : fx.type === 'hit' ? .034 : .1);
             const r = (.1 + Math.sqrt(pct)) * radius;
             const color = colors[fx.type] || (fx.type === 'damage' ? '#ff403e' : '#ffab25');
@@ -411,7 +474,10 @@ export function createScene(canvas, art, game, sky) {
             bonus(c, item.kind, item.x * w, item.y * h, u * (item.kind === 'star' ? .031 : .044), t);
         }
         drawBeams(c, g, w, h, u, t);
-        g.players.forEach((p, i) => plane(c, ships[i], p, i, duo, g.loadout.aircraft, t, w, h, u));
+        g.players.forEach((p, i) => {
+            if (p.hp && p.drones) escorts(c, art, p, i, w, h, u, t);
+            plane(c, ships[i], p, i, duo, g.loadout.aircraft, t, w, h, u);
+        });
         for (const b of g.bullets) {
             const x = b.x * w, y = b.y * h;
             glow(c, x, y, .042 * u, '#ff143e');

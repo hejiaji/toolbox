@@ -87,6 +87,7 @@
     "build": "node scripts/build.js",
     "build:academy": "node packages/academy/build.js",
     "release:academy": "node packages/academy/release.js",
+    "release:patrol": "node scripts/release-sky-patrol.js",
     "test": "node scripts/test.js",
     "predeploy": "yarn build",
     "deploy": "gh-pages -d build"

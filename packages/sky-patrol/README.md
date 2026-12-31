@@ -10,7 +10,13 @@ python3 -m http.server 3188 --bind 127.0.0.1 --directory packages/sky-patrol
 
 Open [Sky Patrol](http://127.0.0.1:3188/) on the same computer. For two players on a shared iPad, use the Mac’s private Wi-Fi address in place of `127.0.0.1` in both the command and the link. Keep the server running while playing.
 
-Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, mission progression, boss fights, team abilities and Endless records.
+Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, weapon upgrades, mission progression, boss fights, team abilities and challenge records.
+
+## Releasing Sky Patrol
+
+The main menu displays the version from `version.js` alongside the offline status. The first versioned release is **v1.0.0**. The offline cache revision still tracks the entire build, including artwork and the version.
+
+From the Toolbox root, run `yarn release:patrol --dry-run` for a local preview using the last fetched Pages branch. For a release, commit the game changes on `main` and run `yarn release:patrol`. This tests and builds the game, bumps the patch version for subsequent changes, then pushes the source and the `patrol/` folder on `gh-pages` together. Rerunning an unchanged release keeps its version. Use `yarn release:patrol minor` or `yarn release:patrol major` for larger releases. The generic Toolbox deploy command does not manage game versions.
 
 ## Offline play on iPad
 
@@ -46,15 +52,29 @@ Earn a star for winning. On a winning flight, earn one more for collecting at le
 
 ## Hangar
 
-Choose **Gear** to equip an aircraft, paint and weapon for both pilots. Aircraft and paint change appearance. Weapons change how the planes shoot. Stars unlock gear permanently and cost nothing to use.
+Open **Hangar → Weapons** and tap any weapon and level to preview its firing pattern. Mission stars permanently unlock weapon types for both pilots. Tap **Equip** to select one. Previewing MAX leaves the starting power at level 1.
+
+Each orange double arrow raises the pilot who catches it by one level, up to MAX at level 6. Each wave and each Boss Rush fight gives every pilot an arrow. The upgrades last for the flight, including between Boss Rush fights and Endless sectors. Taking damage costs one level, down to level 1. Shields protect both pilots’ upgrades. Starting another mission or restarting a flight resets power to level 1.
+
+| Weapon | Mission stars | How it powers up |
+| --- | --- | --- |
+| Standard | Free | One shot, then two, three, five and seven. MAX adds two homing missiles. |
+| Triple shot | 1 | Three rapid shots gain piercing rounds and extra side volleys. |
+| Missiles | 7 | Faster launches and heavier warheads lead to three homing missiles per salvo. |
+| Ricochet | 10 | More frequent volleys with up to six bouncing shots and a straight shot. |
+| Laser | 15 | The beam widens, hits harder and pulses faster. |
+| Nova | 21 | Larger explosions deal more damage to the target and nearby enemies. |
+| Arc | 27 | Lightning jumps between two to six targets and deals extra damage at MAX. |
+| Drones | 35 | One escort grows into a formation of four with faster, stronger shots. |
+
+Choose **Gear** to change the aircraft and paint for both pilots.
 
 | Gear | Available at the start | Unlocks by star total |
 | --- | --- | --- |
 | Aircraft | Classic | Falcon at 4, Comet at 12 |
 | Paint | Original | Mint at 2, Rose at 9, Gold at 20 |
-| Weapon | Twin shot | Triple shot at 1, homing missiles at 7, laser at 15 |
 
-**Flight log** shows campaign ratings, scores, Endless records and eight achievements. The browser saves this progress, the selected mission, equipment and sound setting locally for this address. Earlier saves retain unlocked missions and scores. A previously cleared mission earns one star when the next mission was unlocked.
+**Flight log** shows campaign ratings, scores, Boss Rush and Endless records, badges and eight achievements. The browser saves this progress, the selected mission, equipment and sound setting locally for this address. Earlier saves retain unlocked missions and scores. A previously cleared mission earns one star when the next mission was unlocked.
 
 ## Boss Rush and practice
 

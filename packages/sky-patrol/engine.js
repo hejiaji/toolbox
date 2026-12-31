@@ -1,4 +1,5 @@
 import { nextEndless, summonBoss, positionBoss, damageBoss, shootable, updateBoss } from './bosses.js';
+import { maxPower } from './progress.js';
 
 // Positions and velocities are fractions of the board. For a consistent hitbox
 // in either orientation, collision distances are fractions of its shorter edge.
@@ -63,6 +64,12 @@ function drop(g, kind, x, y, owner = -1) {
     g.pickups.push({ x: clamp(x, .09, .91), y, kind, owner });
 }
 
+// Both pilots get their own arrow, even on waves with a shield or a heart.
+function dropArrows(g, x, y) {
+    drop(g, 'boost', x, y, 0);
+    if (g.mode === 'duo') drop(g, 'boost', 1 - x, y, 1);
+}
+
 function beginSector(g) {
     if (g.endless) g.level = nextEndless(g);
     if (g.rush) g.level = g.rushLevels[g.bosses];
@@ -74,6 +81,7 @@ function beginSector(g) {
         g.sectorAt = g.time;
         g.bossAt = g.time + .55;
         g.progress = 0;
+        dropArrows(g, g.mode === 'duo' ? .33 : .5, .39);
         return;
     }
     g.wave = 1;
@@ -89,7 +97,7 @@ function beginSector(g) {
 export function createGame(mode, level, loadout = {}, rushLevels = null) {
     const duo = mode === 'duo';
     const players = (duo ? [.29, .71] : [.5]).map(x => ({
-        x, y: .76, hp: 3, invuln: 0, shield: 0, boost: 0, flash: 0, revive: 0, fire: 0, missile: 0,
+        x, y: .76, hp: 3, invuln: 0, shield: 0, power: 1, flash: 0, revive: 0, fire: 0, missile: 0,
     }));
     const g = {
         mode, level, aspect: duo ? 4 / 3 : .75, time: 0, status: 'playing',
@@ -101,6 +109,13 @@ export function createGame(mode, level, loadout = {}, rushLevels = null) {
         beams: [], hazards: [],
         players, enemies: [], shots: [], bullets: [], pickups: [], boss: null, events: [],
     };
+    if (g.loadout.weapon === 'drones') {
+        for (const p of players) {
+            p.drones = [];
+            p.droneFire = 0;
+            positionDrones(g, p);
+        }
+    }
     beginSector(g);
     if (g.rush) return g;
     for (let i = 0; i < 3; i++) {
@@ -122,6 +137,7 @@ export function fitGame(g, aspect) {
     if (!(aspect > 0) || !Number.isFinite(aspect)) return;
     g.aspect = aspect;
     for (const e of g.enemies) enemySize(g, e);
+    for (const p of g.players) if (p.drones) positionDrones(g, p);
     if (g.boss) positionBoss(g);
 }
 
@@ -225,9 +241,14 @@ function formation(g) {
             throw new Error('Unknown formation ' + pattern);
     }
 
-    if (g.wave > 1) {
-        const kind = g.wave === g.waves || g.wave % 4 === 0 ? 'heart' : g.wave % 3 === 0 ? 'shield' : 'boost';
-        drop(g, kind, mirror ? .31 : .69, .03);
+    if (g.wave === 1) {
+        dropArrows(g, g.mode === 'duo' ? .29 : .5, g.mode === 'duo' ? .36 : .47);
+    } else {
+        const lane = g.mode === 'duo' ? (mirror ? .18 : .39) : (mirror ? .66 : .34);
+        dropArrows(g, lane, .17);
+        const supply = mirror ? .31 : .69;
+        if (g.wave === g.waves || g.wave % 4 === 0) drop(g, 'heart', supply, .03);
+        else if (g.wave % 3 === 0) drop(g, 'shield', supply, .03);
         waveHazards(g, mirror);
     }
 }
@@ -352,9 +373,9 @@ function beam(g, owner, from, to, width, kind) {
 
 function laser(g, owner) {
     const p = g.players[owner];
-    const width = p.boost ? .097 : .067;
+    const width = [.055, .079, .09, .095, .124, .14][p.power - 1];
     const radius = width * .5 * unitX(g);
-    const damage = p.boost ? 5 : 4;
+    const damage = p.power === maxPower ? 6 : p.power >= 3 ? 5 : 4;
     const overlaps = (obj, half) => obj.hp && obj.y > .11 && obj.y < p.y &&
         Math.abs(obj.x - p.x) < half + radius;
     for (const h of g.hazards) {
@@ -373,6 +394,74 @@ function laser(g, owner) {
         }
     }
     beam(g, owner, p, end, width, 'laser');
+}
+
+// Only the initial, aimed discharge can hit a boss. Jumps never auto-aim
+// at weak points or hit another phase exposed by this same pulse.
+function arc(g, p, owner) {
+    const width = .04 + .007 * p.power;
+    const damage = 4 + Math.floor(p.power / 2);
+    const nearby = [...g.enemies, ...g.hazards].filter(obj => obj.hp && obj.y > .11 && obj.y < p.y);
+    const targets = g.boss ? nearby.concat(g.boss.parts.filter(part => shootable(g.boss, part))) : nearby;
+    let hit;
+    for (const obj of targets) {
+        const half = obj.radius || obj.r || .5 * obj.w / unitX(g);
+        if (obj.y < p.y && (!hit || obj.y > hit.y) && Math.abs(obj.x - p.x) < (half + width / 2) * unitX(g)) hit = obj;
+    }
+    beam(g, owner, p, hit || { x: p.x, y: 0 }, width, 'arc');
+    if (!hit) return;
+    const chain = [hit];
+    for (let hop = 0; hop < Math.min(p.power, maxPower - 1); hop++) {
+        const from = chain[hop];
+        let closest, distance = .27;
+        for (const target of nearby) {
+            if (chain.includes(target)) continue;
+            const d = Math.hypot((target.x - from.x) / unitX(g), (target.y - from.y) / unitY(g));
+            if (d < distance) {
+                closest = target;
+                distance = d;
+            }
+        }
+        if (!closest) break;
+        beam(g, owner, from, closest, width * .7, 'arc');
+        chain.push(closest);
+    }
+    // Resolve the first strike last, as destroying a boss clears the playfield.
+    for (const target of chain.reverse()) {
+        const power = target === hit ? damage : Math.ceil(damage / 2);
+        if (target.r) hitHazard(g, target, power, owner);
+        else if (target.kind) hitEnemy(g, target, power, owner);
+        else damageBoss(g, target, power, owner, combat);
+    }
+}
+
+function positionDrones(g, p) {
+    const count = [1, 2, 2, 2, 3, 4][p.power - 1];
+    while (p.drones.length < count) p.drones.push({});
+    p.drones.length = count;
+    const span = g.mode === 'solo' ? .155 : .105;
+    const edge = .036 * unitX(g);
+    for (const [index, drone] of p.drones.entries()) {
+        const side = index % 2 || (count === 1 && p === g.players[1]) ? 1 : -1;
+        const back = index >= 2;
+        const lane = index === 2 && count === 3 ? 0 : side * span * (back ? .56 : 1);
+        drone.x = clamp(p.x + lane * unitX(g), edge, 1 - edge);
+        drone.y = p.y + ((back ? .12 : .042) + .012 * Math.sin(g.time * 4 + side)) * unitY(g);
+    }
+}
+
+function updateDrones(g, p, owner, dt) {
+    positionDrones(g, p);
+    p.droneFire -= dt;
+    if (p.droneFire > 0) return;
+    p.droneFire += p.power >= 3 ? .34 : .48;
+    // Aim once, with a limited firing angle. Moving targets still need a lead.
+    for (const drone of p.drones) {
+        const target = seek(g, g.boss ? p : drone);
+        const slope = target ? (target.x - drone.x) / Math.max(.08, drone.y - target.y) : 0;
+        const vx = clamp(slope, -.77 * unitX(g), .77 * unitX(g));
+        g.shots.push({ kind: 'drone', ...drone, owner, vx, vy: -1, damage: p.power >= 4 ? 2 : 1 });
+    }
 }
 
 function updateLink(g, dt) {
@@ -410,23 +499,82 @@ function updateLink(g, dt) {
 }
 
 function shoot(g, p, owner) {
-    const spread = p.boost > 0;
-    const muzzle = (g.mode === 'solo' ? .052 : .031) * unitX(g);
+    const { power } = p;
+    const { weapon } = g.loadout;
+    const fan = weapon === 'standard' && power >= 3;
+    const muzzle = (g.mode === 'solo' && !fan ? .052 : .031) * unitX(g);
     const y = p.y - .052 * unitY(g);
-    const weapon = g.loadout.weapon;
-    if (weapon === 'triple') g.shots.push({ x: p.x, y, owner, vx: 0, vy: -.98 });
-    if (weapon === 'missiles' && !p.missile) {
-        g.shots.push({ kind: 'missile', x: p.x, y, owner, vx: 0, vy: -.9 });
-        p.missile = .5;
-    }
-    if (weapon === 'laser') laser(g, owner);
-    for (const side of [-1, 1]) {
-        const x = p.x + side * muzzle;
-        if (weapon !== 'laser') g.shots.push({ x, y, owner, vx: 0, vy: -.94 });
-        if (spread) g.shots.push({ x, y, owner, vx: side * .235 * unitX(g), vy: -.91 });
+    const center = (kind, vy, damage = 1) => g.shots.push({ kind, x: p.x, y, owner, vx: 0, vy, damage });
+    const pair = (kind, speed, vy, damage = 1) => {
+        for (const side of [-1, 1]) {
+            g.shots.push({ kind, x: p.x + side * muzzle, y, owner, vx: side * speed, vy, damage });
+        }
+    };
+    const homingPair = damage => pair('missile', .16 * unitX(g), -.9, damage);
+    // Stagger the wide volleys so a sustained barrage still rewards aiming.
+    const wide = !p.wingReload;
+    let interval = .19;
+    switch (weapon) {
+        case 'laser':
+            laser(g, owner);
+            interval = power >= 4 ? .21 : .27;
+            break;
+        case 'arc':
+            arc(g, p, owner);
+            interval = .26;
+            break;
+        case 'nova':
+            // Keep the launch power even if the pilot is hit before impact.
+            g.shots.push({ kind: 'nova', x: p.x, y, owner, vx: 0, vy: -.92,
+                damage: power === maxPower ? 9 : power >= 3 ? 7 : 5,
+                radius: [.18, .22, .23, .25, .30, .32][power - 1],
+                splash: power === maxPower ? 5 : power >= 4 ? 4 : 2 });
+            interval = .37;
+            break;
+        case 'ricochet':
+            center('ricochet', -.96, 3);
+            if (wide) {
+                const damage = power >= 4 ? 2 : 1;
+                pair('ricochet', 1.5, -.75, damage);
+                if (power >= 3) pair('ricochet', .95, -.85, damage);
+                if (power >= 5) pair('ricochet', .53, -.9, damage);
+            }
+            interval = power >= 2 ? .17 : .22;
+            break;
+        case 'missiles':
+            if (!p.missile) {
+                if (power >= 3) homingPair(power >= 5 ? 3 : 2);
+                if (power < 3 || power === maxPower) center('missile', -.9, 3);
+                p.missile = power >= 4 ? .35 : power >= 2 ? .51 : .7;
+            }
+            pair(undefined, 0, -.94);
+            break;
+        case 'triple':
+            center(power >= 3 ? 'pierce' : undefined, -.98);
+            pair(power >= 5 ? 'pierce' : undefined, 0, -.94);
+            if (power >= 4 && wide) pair(undefined, .35 * unitX(g), -.91);
+            interval = power === maxPower ? .13 : power >= 2 ? .17 : .22;
+            break;
+        case 'standard':
+            if (power !== 2) center(undefined, -.98);
+            if (power >= 2) pair(undefined, fan ? .045 * unitX(g) : 0, -.94);
+            if (power >= 4) pair(undefined, .23 * unitX(g), -.91);
+            if (power >= 5) pair(undefined, .49 * unitX(g), -.85);
+            if (power === maxPower && !p.missile) {
+                homingPair(2);
+                p.missile = .6;
+            }
+            interval = .16;
+            break;
+        default:
+            pair(undefined, 0, -.94);
+            break;
     }
     event(g, 'shoot', p, owner);
-    p.fire += weapon === 'laser' ? .24 : spread ? .145 : .19;
+    if (weapon === 'ricochet' || weapon === 'triple') {
+        p.wingReload = wide ? (power === maxPower ? 1 : 2) : p.wingReload - 1;
+    }
+    p.fire += interval;
 }
 
 // Aim once at launch. Side shots diverge predictably so the gap widens on approach.
@@ -501,24 +649,41 @@ function defeat(g, owner) {
 
 const combat = { event, spawn, hurt, volley, hazard, drop, defeat };
 
+// Splash can hit nearby craft and breakable hazards, never a second boss part.
+function detonate(g, shot, direct) {
+    const r = shot.radius;
+    g.events.push({ type: 'nova', x: shot.x, y: shot.y, owner: shot.owner, r });
+    const inRange = obj => obj !== direct && obj.hp && obj.y > .11 && near(g, shot, obj, r);
+    for (const h of g.hazards) if (inRange(h)) hitHazard(g, h, shot.splash, shot.owner);
+    for (const e of g.enemies) if (inRange(e)) hitEnemy(g, e, shot.splash, shot.owner);
+}
+
 function strike(g, shot) {
-    const damage = shot.kind === 'missile' ? 3 : 1;
+    const damage = shot.damage || 1;
+    const nova = shot.kind === 'nova';
+    const radius = nova ? .032 : 0;
     for (const h of g.hazards) {
-        if (h.hp && h.y > .11 && near(g, shot, h, h.r + .006)) {
+        if (h.hp && h.y > .11 && near(g, shot, h, h.r + (radius || .006))) {
+            if (nova) detonate(g, shot, h);
             hitHazard(g, h, damage, shot.owner);
             return true;
         }
     }
     for (const e of g.enemies) {
-        if (e.hp && e.y > .11 && Math.abs(e.x - shot.x) <= .5 * e.w && Math.abs(e.y - shot.y) <= .5 * e.h) {
-            hitEnemy(g, e, damage, shot.owner);
-            return true;
-        }
+        if (!e.hp || e.y <= .11 || Math.abs(e.x - shot.x) > .5 * e.w + radius * unitX(g) ||
+            Math.abs(e.y - shot.y) > .5 * e.h + radius * unitY(g)) continue;
+        if (shot.passed?.includes(e)) continue;
+        if (nova) detonate(g, shot, e);
+        hitEnemy(g, e, damage, shot.owner);
+        if (shot.kind !== 'pierce') return true;
+        if (!shot.passed) shot.passed = [];
+        shot.passed.push(e);
     }
     const b = g.boss;
     if (!b || b.age < 1) return false;
     for (const part of b.parts) {
-        if (!shootable(b, part) || !near(g, shot, part, part.radius + .008)) continue;
+        if (!shootable(b, part) || !near(g, shot, part, part.radius + (radius || .008))) continue;
+        if (nova) detonate(g, shot, part);
         damageBoss(g, part, damage, shot.owner, combat);
         return true;
     }
@@ -561,6 +726,15 @@ function revive(g, i) {
     event(g, 'revive', p, i);
 }
 
+function changePower(g, i, delta) {
+    const p = g.players[i];
+    const power = clamp(p.power + delta, 1, maxPower);
+    if (power === p.power) return;
+    p.power = power;
+    if (p.drones) positionDrones(g, p);
+    g.events.push({ type: 'power', x: p.x, y: p.y, owner: i, power, delta });
+}
+
 function collect(g, item, i) {
     const p = g.players[i];
     if (item.kind === 'star') {
@@ -569,7 +743,7 @@ function collect(g, item, i) {
     } else if (item.kind === 'shield') {
         for (const pilot of g.players) if (pilot.hp) pilot.shield = 6;
     } else if (item.kind === 'boost') {
-        p.boost = 8;
+        changePower(g, i, 1);
     } else if (g.players[1 - i]?.hp === 0) {
         g.rescues++;
         event(g, 'rescue', p, i, 150);
@@ -605,12 +779,12 @@ function hurt(g, i) {
         return;
     }
     p.hp--;
+    changePower(g, i, -1);
     g.damage++;
     p.flash = .3;
     p.invuln = 2;
     event(g, 'damage', p, i);
     if (p.hp > 0) return;
-    p.boost = 0;
     event(g, 'down', p, i);
     if (g.players.some(other => other.hp)) {
         p.revive = reviveDelay;
@@ -631,9 +805,9 @@ function updatePlayer(g, i, dt) {
         return;
     }
     p.shield = decay(p.shield, dt);
-    p.boost = decay(p.boost, dt);
     p.invuln = decay(p.invuln, dt);
     p.missile = decay(p.missile, dt);
+    if (p.drones) updateDrones(g, p, i, dt);
     p.fire -= dt;
     if (p.fire <= 0) shoot(g, p, i);
 }
@@ -641,6 +815,10 @@ function updatePlayer(g, i, dt) {
 function flying(shot, dt) {
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
+    if (shot.kind === 'ricochet' && (shot.x < 0 || shot.x > 1)) {
+        shot.x = shot.x < 0 ? -shot.x : 2 - shot.x;
+        shot.vx *= -1;
+    }
     return shot.x > -.05 && shot.x < 1.05 && shot.y > -.05 && shot.y < 1.05;
 }
 
