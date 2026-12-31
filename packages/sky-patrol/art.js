@@ -10,12 +10,22 @@ const cells = {
     amber: [819, 436, 393, 288],
     falcon: [14, 83, 599, 502], falcon2: [634, 83, 599, 502],
     comet: [14, 685, 607, 443], comet2: [633, 685, 612, 443],
+    dart: [56, 97, 384, 356], sniper: [542, 54, 451, 412],
+    bomber: [1008, 106, 528, 321], guard: [5, 560, 491, 402],
+    splitter: [515, 606, 496, 316], carrier: [1012, 554, 524, 408],
 };
 
 export function sprite(ctx, art, name, x, y, width, height) {
     const cell = cells[name];
     height ||= width * cell[3] / cell[2];
     ctx.drawImage(art, ...cell, x - width / 2, y - height / 2, width, height);
+}
+
+export function paintEnemy(canvas, sheet) {
+    const { width, height } = canvas;
+    const kind = canvas.dataset.enemy;
+    const [, , w, h] = cells[kind];
+    sprite(canvas.getContext('2d'), sheet, kind, width / 2, height / 2, Math.min(width, height * w / h));
 }
 
 // Paint only the colored panels, preserving the canopy, reflections and trim.
@@ -215,16 +225,61 @@ function bonus(c, kind, x, y, size, t) {
     c.restore();
 }
 
-function enemy(c, sheet, e, x, y, w, h, drones) {
+// The warning and the attack use the same frozen point, even if the jet moves.
+function drawLock(c, e, lock, w, h, u) {
+    const origin = lock.part || e;
+    const x = lock.x * w, y = lock.y * h;
+    const time = lock.left / lock.duration;
+    const tint = e.kind === 'dart' ? '#ff552c' : '#ff319c';
+    const r = (.045 + .035 * time) * u;
+    c.save();
+    c.beginPath();
+    c.moveTo(origin.x * w, origin.y * h);
+    c.lineTo(x, y);
+    c.lineWidth = u * .009;
+    c.strokeStyle = '#3509308c';
+    c.stroke();
+    c.setLineDash([.025 * u, .017 * u]);
+    c.lineDashOffset = time * .3 * u;
+    c.lineWidth = u * .005;
+    c.strokeStyle = time < .28 ? '#fff68e' : tint;
+    c.stroke();
+    c.setLineDash([]);
+    c.translate(x, y);
+    ring(c, 0, 0, r, '#47082a', .012 * u);
+    ring(c, 0, 0, r, tint, .007 * u);
+    ring(c, 0, 0, r, '#fff59b', .006 * u, 1 - time);
+    for (let i = 0; i < 4; i++) {
+        c.rotate(tau / 4);
+        c.fillStyle = '#630b21';
+        c.fillRect(-.007 * u, r * .59, .014 * u, r * .75);
+        c.fillStyle = '#fff';
+        c.fillRect(-.003 * u, r * .65, .006 * u, r * .63);
+    }
+    c.restore();
+}
+
+function enemy(c, art, e, x, y, w, h, drones, t) {
     c.save();
     c.translate(x, y);
     c.rotate(e.tilt);
-    const kind = (e.kind === 'ace') !== drones ? 'drone' : 'red';
-    if (e.kind === 'tank') {
+    const special = cells[e.kind];
+    const kind = special ? e.kind : (e.kind === 'ace') !== drones ? 'drone' : 'red';
+    if (e.kind === 'tank' || e.kind === 'carrier') {
         glow(c, 0, 0, .68 * w, '#ff561c');
         ring(c, 0, 0, h * .61, '#ffd766', w * .024, e.hp / e.maxHp);
     }
-    sprite(c, sheet, kind, 0, 0, w, h);
+    sprite(c, special ? art.enemies : art.planes, kind, 0, 0, w, h);
+    if (e.guarded) {
+        circle(c, 0, 0, .56 * w, '#16f8ff44');
+        ring(c, 0, 0, .56 * w, '#00eaff', w * .05);
+        ring(c, 0, 0, .56 * w, '#f0ffff', w * .025, e.guardLeft);
+    }
+    if (e.lock) glow(c, 0, h * .38, w * (.36 - .21 * e.lock.left / e.lock.duration), '#fff48d');
+    if (e.dive) {
+        c.rotate(Math.PI);
+        for (const side of [-1, 1]) jetstream(c, w * side * .11, h * .3, w * .73, '#ff4a21', t, true);
+    }
     if (e.flash > 0) glow(c, 0, 0, w * .6, white);
     c.restore();
 }
@@ -466,8 +521,8 @@ export function createScene(canvas, art, game, sky) {
             else drawShot(c, shot, u, w, h, duo);
         }
         for (const e of g.enemies) {
-            enemy(c, art.planes, e, e.x * w, e.y * h + Math.sin(t * 3 + e.x * 7) * u * .005,
-                e.w * w, e.h * h, duo || space);
+            enemy(c, art, e, e.x * w, e.y * h + Math.sin(t * 3 + e.x * 7) * u * .005,
+                e.w * w, e.h * h, duo || space, t);
         }
         if (g.boss && g.status !== 'won') drawBoss(c, art, g.boss, w, h);
         for (const item of g.pickups) {
@@ -475,9 +530,21 @@ export function createScene(canvas, art, game, sky) {
         }
         drawBeams(c, g, w, h, u, t);
         g.players.forEach((p, i) => {
+            if (p.respawn) {
+                // Mark the landing point while the jet and its escorts fly in from below.
+                const color = i ? '#ffbd49' : '#50efff';
+                const radius = (.06 + .069 * p.respawn) * u;
+                glow(c, p.x * w, p.y * h, radius, color);
+                ring(c, p.x * w, p.y * h, radius, color, u * .005, 1 - p.respawn);
+                c.save();
+                c.translate(0, .46 * h * Math.min(1, p.respawn / .74) ** 2);
+            }
             if (p.hp && p.drones) escorts(c, art, p, i, w, h, u, t);
             plane(c, ships[i], p, i, duo, g.loadout.aircraft, t, w, h, u);
+            if (p.respawn) c.restore();
         });
+        for (const e of g.enemies) if (e.lock) drawLock(c, e, e.lock, w, h, u);
+        if (g.boss?.counterAim && g.status === 'playing') drawLock(c, g.boss, g.boss.counterAim, w, h, u);
         for (const b of g.bullets) {
             const x = b.x * w, y = b.y * h;
             glow(c, x, y, .042 * u, '#ff143e');

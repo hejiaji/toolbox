@@ -10,7 +10,7 @@ python3 -m http.server 3188 --bind 127.0.0.1 --directory packages/sky-patrol
 
 Open [Sky Patrol](http://127.0.0.1:3188/) on the same computer. For two players on a shared iPad, use the Mac’s private Wi-Fi address in place of `127.0.0.1` in both the command and the link. Keep the server running while playing.
 
-Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, weapon upgrades, mission progression, boss fights, team abilities and challenge records.
+Run `node scripts/test-sky-patrol.mjs` from the Toolbox checkout to check save migration, weapon upgrades, enemy attacks, mission progression, boss fights, team abilities and challenge records.
 
 ## Releasing Sky Patrol
 
@@ -33,12 +33,15 @@ Offline installation requires HTTPS or localhost. The Mac's private HTTP preview
 * **Solo Patrol** — Drag anywhere to steer the shared plane. Lift to hold position. Collect stars to charge the lightning blast, then tap the bolt. On a keyboard, steer with WASD or the arrow keys and use Space to blast.
 * **Twin Jets** — Try landscape. Touch both sides to launch. Each player's drag stays assigned to its original side. Nolan flies on the left with WASD and Saiya on the right with the arrow keys. Fly close together for 1.25 seconds to fire a combined laser. The lightning blast fires automatically. A shield protects both jets for six seconds. Catch a heart to rescue a teammate before the eight-second revival timer runs out.
 * Both modes fire automatically. Follow gold rings for targets and the current hint at the bottom of the screen. For the Fire Rhino and Thunder Beast, fly into the blue lane and dodge when it turns red. Tap pause or press P to see the current objective, resume or go home.
+* If you lose a heart and have another left, your jet flies back to its starting position. You have two seconds of protection to steer clear. Your teammate keeps flying.
 
 ## Missions
 
 Solo Patrol and Twin Jets each have 20 missions. The large home buttons continue the selected flight. Choose **Missions** to browse worlds, replay any unlocked mission or start at mission 1.
 
-Each mission ends with a different fight. Every fourth boss changes its attack pattern at half health.
+Open **How to play** for the illustrated enemy guide or pause during a wave for tips on the enemies in view. Darts and Snipers lock onto your position, so move once the crosshair appears. Attack Guards when their shields drop, shoot down Bomber mines, and stop Carriers before they launch scouts. A lightning blast can clear a Splitter without releasing its scouts.
+
+Each mission ends with a different fight. When a pink crosshair appears, move clear of the marked shot. In Twin Jets the boss alternates between pilots. Every fourth boss changes its attack pattern at half health. The Fire Rhino and Thunder Beast use striped lanes instead, with less time to dodge after each successful lure.
 
 | Missions | World | Hazard | Bosses in mission order |
 | --- | --- | --- | --- |

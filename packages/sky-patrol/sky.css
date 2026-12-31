@@ -244,6 +244,9 @@ dialog .primary svg { filter:drop-shadow(0 .06em #05287066);width:.91em;height:.
 .instructions:nth-of-type(3)>svg {color:#ffd731}
 .instructions>svg:has(use[href="#arrows"]) { background:#fb8c17;box-shadow:inset 0 .13em #ffffff50,0 .16em #c35500 }
 .instructions h3 { font-size:1.11em;margin-bottom:.09em }
+.foe-heading { margin-top:1em;padding-top:.67em;border-top:.08em solid #c4c6b9;font-size:1.32em }
+.foe canvas { width:3.5em;height:auto;flex:none;filter:drop-shadow(0 .13em .08em #0a23594d) }
+.foe p { font-size:.8em }
 .keys { display:none }
 @media (pointer:fine) { dialog .keys { display:block;font-size:.75em;margin-top:1.35em;color:#41608a } }
 .instructions svg use { transform-origin:center }
@@ -276,16 +279,31 @@ dialog[data-view=missions] h2,dialog[data-view=gear] h2 { font-size:1.5em;margin
 .hazard-tip {font-size:.76em}
 .flight-log { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.74em;margin-top:.76em }
 .flight-log button {
-    display:grid;grid-template-columns:auto auto;justify-items:center;gap:.16em .5em;
-    padding:.3em .28em .48em;position:relative;isolation:isolate;
+    display:grid;grid-template-columns:1fr auto;justify-items:start;align-content:end;gap:.32em;
+    height:7.95em;padding:.56em .65em;position:relative;isolation:isolate;overflow:hidden;
 }
-.flight-log button::after { content:'';position:absolute;inset:0;background:linear-gradient(#001745b8,transparent 38%,#061942f7 83%);border-radius:inherit;z-index:-1 }
-.flight-log canvas,.flight-log span { grid-column:1/-1 }
-.flight-log canvas { width:6.9em;max-width:96%;height:auto;filter:drop-shadow(0 .12em .13em #030934b8) }
-.flight-log .stop { display:flex;align-items:center;gap:.45em;font-size:.76em;color:#e4f7ff }
-.flight-log b { font-weight:normal;color:#18355b;padding:.07em .36em;border-radius:.44em;background:#ffdf69;text-shadow:none }
-.flight-log .rival {font-size:.93em;line-height:1.15}
-.flight-log button:disabled { filter:saturate(.5);opacity:.85 }
+.flight-log button::after { content:'';position:absolute;inset:0;background:linear-gradient(transparent 35%,#031538d9 74%,#041334);z-index:-1 }
+/* Frame each stop on a landmark at the edge of the scrolling playfield. */
+.flight-log .islands { background-size:250% auto;--a:left 49%;--b:right 5%;--c:left 89%;--d:right 42% }
+.flight-log .night { background-size:285% auto;--a:left 9%;--b:right 20%;--c:left 48%;--d:right 61% }
+.flight-log .volcano { background-size:335% auto;--a:left 67%;--b:right 49%;--c:left 16%;--d:right 89% }
+.flight-log .ice { background-size:320% auto;--a:right 76%;--b:left 63%;--c:right 21%;--d:left 18% }
+.flight-log .storm { background-size:300% auto;--a:left 74%;--b:right 72%;--c:left 13%;--d:right 24% }
+.flight-log button:nth-child(1) { background-position:var(--a,center) }
+.flight-log button:nth-child(2) { background-position:var(--b,center) }
+.flight-log button:nth-child(3) { background-position:var(--c,center) }
+.flight-log button:nth-child(4) { background-position:var(--d,center) }
+.flight-log .galaxy::before {
+    content:'';position:absolute;z-index:-2;left:54%;top:34%;transform:translate(-50%,-50%);
+    height:90%;aspect-ratio:1;background:url(assets/planets.png) 0 0/200% 200%;
+}
+.flight-log .galaxy:nth-child(2)::before { background-position:100% 0 }
+.flight-log .galaxy:nth-child(3)::before { background-position:0 100% }
+.flight-log .galaxy:nth-child(4)::before { background-position:100% 100% }
+.flight-log .stop { grid-column:1/-1;display:flex;align-items:center;gap:.42em;line-height:1.12 }
+.flight-log b { font-weight:normal;font-size:.85em;color:#18355b;padding:.12em .4em;border-radius:.4em;background:#ffdf69;text-shadow:none }
+.flight-log button:disabled { filter:saturate(.76) }
+.flight-log button:disabled b { color:#e8f2ff;background:#354e75 }
 .flight-log small { display:flex;gap:.23em;align-items:center;border-radius:1em;padding:.23em .45em; background:#071f4bbb;font-size:.7em }
 .flight-log small svg { color:#ffd832 }
 .rating { display:flex;gap:.14em;justify-content:center;color:#c0cde5;filter:drop-shadow(0 .045em #942e0549) }
@@ -431,8 +449,7 @@ dialog[data-view=result]>canvas {width:48%;height:auto}
 }
 @media(max-width:525px) {
     dialog[data-view=gear],dialog[data-view=missions],dialog[data-view=rush] {padding-inline:.86em}
-    .flight-log .rival {font-size:.83em}
-    .flight-log button {gap:.2em .16em}
+    .flight-log button {gap:.28em .1em;padding-inline:.45em}
     .equipment button {font-size:.81em}
     .equipment button:disabled {padding-top:1em}
     .equipment small {top:.12em;right:.18em}
@@ -440,8 +457,7 @@ dialog[data-view=result]>canvas {width:48%;height:auto}
 @media(max-height:570px) and (orientation:landscape) {
     dialog[data-view=gear],dialog[data-view=missions] {width:min(89vw,40em);font-size:clamp(12px,3.55dvh,18px)}
     .flight-log {grid-template-columns:repeat(4,minmax(0,1fr))}
-    .flight-log .rival {font-size:.84em}
-    .flight-log button {gap:.2em .12em}
+    .flight-log button {gap:.25em .1em;height:6.4em;padding:.38em}
     .equipment canvas {height:3.85em}
     .equipment button {min-height:40px}
 }

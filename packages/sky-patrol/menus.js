@@ -11,17 +11,34 @@ const tab = (action, id, selected, label) => '<button data-action="' + action + 
     '" aria-pressed="' + (id === selected) + '">' + label + '</button>';
 const portrait = level => '<canvas aria-hidden="true" width="320" height="180" data-boss="' + level + '"></canvas>';
 
+const tactics = {
+    dart: ['Dart', 'Dodge the red dive path once the crosshair appears.'],
+    sniper: ['Sniper', 'Move off the pink line before the cannon fires.'],
+    guard: ['Guard', 'Dodge the burst and fire while the blue shield is down.'],
+    bomber: ['Bomber', 'Shoot the mines before they burst.'],
+    splitter: ['Splitter', 'Expect two scouts when it breaks apart. A lightning blast clears both.'],
+    carrier: ['Carrier', 'Take it down early to stop more scouts launching.'],
+};
+function enemyGuide(kinds) {
+    return kinds.map(kind => {
+        const [name, tip] = tactics[kind];
+        return '<div class="instructions foe"><canvas aria-hidden="true" width="156" height="132" data-enemy="' +
+            kind + '"></canvas><div><h3>' + name + '</h3><p>' + tip + '</p></div></div>';
+    }).join('');
+}
+
 export function howTo() {
     const row = (id, title, body) => '<div class="instructions">' + icon(id) + '<div><h3>' + title +
         '</h3><p>' + body + '</p></div></div>';
     return row('swipe', 'Drag to fly', 'Drag anywhere to steer. Your plane fires automatically. Dodge pink shots and striped lanes.') +
         row('pair', 'Twin Jets', 'Nolan flies on the left and Saiya on the right. Touch both sides to start. Fly close to charge a team laser!') +
-        row('heart', 'Help each other', 'Shields protect both jets. Grab a heart to bring a fallen teammate back early.') +
-        row('bossMark', 'Boss battles', 'Every mission has a different boss. Follow the hint at the bottom or pause for a closer look. Win its badge to add it to Boss Rush.') +
+        row('heart', 'Help each other', 'Shields protect both jets. After a hit, your jet returns to your starting spot with two seconds of protection. Grab a heart to rescue a fallen teammate.') +
+        row('bossMark', 'Boss battles', 'Aim for the gold rings. Dodge when a pink crosshair appears. Follow the hint at the bottom or pause for a closer look. Win a badge to add that boss to Boss Rush.') +
         row('zap', 'Lightning blast', 'Stars charge the bolt. Tap it in Solo Patrol. Twin Jets fires it automatically.') +
         row('arrows', 'Power up', 'Catch orange arrows to upgrade your own jet up to MAX. Power lasts the whole flight. An unshielded hit drops you one level.') +
         row('triple', 'Weapons', 'Mission stars unlock eight weapon types in the Hangar. Pick one for both pilots. Each new flight starts at level 1.') +
         row('star', 'Earn three stars', 'Win for one star. Collect 5 stars for another. Take at most 2 hits solo or 4 as a team for the third. Equip rewards in the Hangar.') +
+        '<h3 class="foe-heading">Enemy guide</h3>' + enemyGuide(Object.keys(tactics)) +
         '<p class="keys">WASD for Nolan · Arrows for Saiya · Space for solo blast · P to pause</p>' +
         button('close', 'play', 'Got it!', 'primary');
 }
@@ -39,8 +56,7 @@ export function missionPicker(log, mode, index, switchMode) {
         const locked = level > book.unlocked;
         return '<button class="' + scenery(world, mode) + '" data-action="mission" data-level="' + level +
             '" aria-current="' + (book.level === level) + '"' + (locked ? ' disabled' : '') + '>' +
-            '<span class="stop"><b>' + level + '</b>' + label + '</span>' + portrait(level) +
-            '<span class="rival">' + bosses[level - 1].name + '</span>' + ratingStars(book.ratings[level] || 0) +
+            '<span class="stop"><b>' + level + '</b>' + label + '</span>' + ratingStars(book.ratings[level] || 0) +
             '<small>' + (locked ? icon('lock') + 'Locked' : icon('cup') + pad(book.best[level] || 0)) + '</small></button>';
     }).join('');
     return tabs + '<div class="world-list">' + map + '</div>' +
@@ -195,8 +211,9 @@ export function pauseMenu(game, book) {
     const record = game.practice ? '' : '<div class="record">' + icon('cup') + 'Best ' + pad(highScore(game, book)) + '</div>';
     const weapon = catalog.weapon.find(item => item.id === game.loadout.weapon);
     const levels = game.players.map((p, i) => (game.mode === 'solo' ? '' : (i ? 'Saiya ' : 'Nolan ')) + powerLabel(p.power));
+    const threats = Object.keys(tactics).filter(kind => game.enemies.some(e => e.kind === kind && e.y > 0 && e.y < 1));
     return '<p>' + stage + '</p><p class="tip">' + weapon.name + ' · ' + levels.join(' · ') + '</p>' + record +
-        objectives(game) + (game.boss || game.rush ? tip : '<p class="tip">' + world.hint + '</p>') +
+        objectives(game) + (game.boss || game.rush ? tip : threats.length ? enemyGuide(threats) : '<p class="tip">' + world.hint + '</p>') +
         button('close', 'play', 'Resume', 'primary') + '<div id="actions">' + button('home', 'home', 'Home') +
         (game.endless || game.rush ? button('again', 'retry', 'Restart') : button('missions', 'map', 'Missions')) +
         button('sound', 'speaker', '', 'sound') + '</div>';

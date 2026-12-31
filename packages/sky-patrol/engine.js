@@ -3,42 +3,55 @@ import { maxPower } from './progress.js';
 
 // Positions and velocities are fractions of the board. For a consistent hitbox
 // in either orientation, collision distances are fractions of its shorter edge.
+// A pair in a wave is a staggered attack. The second aircraft arrives after
+// the escorts, giving the pilot a chance to choose which threat to tackle first.
 const missions = [
     // Outer Space
-    ['arrow', 'sweep', 'columns', 'escort', 'arrow', 'cross', 'gate'],
-    ['sweep', 'cross', 'arrow', 'sweep', 'weave', 'columns', 'pincer', 'cross'],
-    ['columns', 'gate', 'escort', 'pincer', 'sweep', 'gate', 'weave', 'escort'],
-    ['escort', 'weave', 'gate', 'cross', 'armada', 'sweep', 'columns', 'pincer', 'gate'],
+    ['arrow', 'dart', 'columns', 'escort', 'dart', 'cross', 'gate'],
+    ['sniper', 'cross', 'dart', 'sweep', 'weave', 'sniper', 'pincer', ['dart', 'dart']],
+    ['columns', 'guard', 'escort', 'sniper', 'sweep', 'dart', 'weave', ['guard', 'dart']],
+    ['guard', 'weave', ['sniper', 'dart'], 'cross', 'armada', 'sniper', 'columns', 'pincer', ['guard', 'sniper']],
     // Tropical Islands
-    ['tide', 'cross', 'armada', 'weave', 'columns', 'pincer', 'gate', 'tide', 'armada'],
-    ['armada', 'sweep', 'pincer', 'gate', 'tide', 'cross', 'columns', 'armada', 'pincer', 'armada'],
-    ['flank', 'tide', 'escort', 'sweep', 'armada', 'weave', 'flank', 'gate', 'tide'],
-    ['gate', 'tide', 'cross', 'flank', 'columns', 'armada', 'pincer', 'sweep', 'tide', 'escort'],
+    ['bomber', 'cross', 'armada', 'sniper', 'columns', 'bomber', 'gate', 'tide', ['bomber', 'dart']],
+    ['armada', ['dart', 'dart'], 'pincer', 'guard', 'tide', 'cross', 'bomber', 'armada', 'pincer', ['bomber', 'sniper']],
+    ['splitter', 'tide', 'escort', ['guard', 'dart'], 'sweep', 'splitter', 'flank', 'sniper', ['splitter', 'bomber']],
+    ['gate', ['bomber', 'bomber'], 'cross', 'flank', 'splitter', 'armada', ['dart', 'sniper'], 'sweep', 'tide', ['guard', 'bomber']],
     // Volcano Valley
-    ['split', 'columns', 'tide', 'gate', 'cross', 'split', 'escort', 'pincer', 'sweep'],
-    ['arrow', 'split', 'flank', 'armada', 'weave', 'escort', 'gate', 'tide', 'cross', 'split'],
-    ['flank', 'split', 'pincer', 'sweep', 'gate', 'columns', 'armada', 'split', 'weave', 'tide'],
-    ['split', 'gate', 'armada', 'cross', 'tide', 'flank', 'escort', 'split', 'armada', 'pincer'],
+    ['carrier', 'columns', 'tide', ['splitter', 'dart'], 'cross', 'carrier', 'escort', 'pincer', ['carrier', 'sniper']],
+    ['arrow', ['bomber', 'splitter'], 'flank', 'armada', ['sniper', 'sniper'], 'escort', 'gate', 'carrier', 'cross', ['guard', 'splitter']],
+    ['dart', 'split', ['dart', 'dart'], 'sweep', 'gate', 'carrier', 'armada', ['guard', 'dart'], 'weave', ['dart', 'carrier']],
+    ['split', ['guard', 'carrier'], 'armada', 'cross', ['bomber', 'sniper'], 'flank', 'escort', ['splitter', 'splitter'], 'armada', ['carrier', 'dart']],
     // Frozen Kingdom
-    ['spear', 'weave', 'arrow', 'gate', 'spear', 'sweep', 'escort', 'tide', 'cross', 'columns'],
-    ['cross', 'columns', 'split', 'spear', 'flank', 'escort', 'gate', 'weave', 'spear', 'armada'],
-    ['spear', 'tide', 'cross', 'escort', 'sweep', 'armada', 'flank', 'split', 'columns', 'weave'],
-    ['escort', 'flank', 'spear', 'gate', 'cross', 'armada', 'split', 'tide', 'pincer', 'spear', 'armada'],
+    ['splitter', 'weave', ['sniper', 'splitter'], 'gate', 'spear', ['guard', 'bomber'], 'escort', 'tide', ['splitter', 'dart'], 'columns'],
+    ['cross', ['sniper', 'guard'], 'split', 'spear', ['carrier', 'sniper'], 'escort', 'gate', ['dart', 'bomber'], 'weave', ['sniper', 'sniper']],
+    ['carrier', 'tide', ['dart', 'splitter'], 'escort', 'sweep', ['bomber', 'carrier'], 'flank', 'split', ['splitter', 'guard'], 'weave'],
+    ['escort', ['guard', 'guard'], 'spear', ['splitter', 'bomber'], 'cross', 'armada', ['sniper', 'carrier'], 'tide', 'pincer', ['guard', 'dart'], ['carrier', 'splitter']],
     // Storm City
-    ['storm', 'sweep', 'flank', 'columns', 'pincer', 'gate', 'weave', 'tide', 'storm', 'escort'],
-    ['gate', 'split', 'spear', 'flank', 'storm', 'armada', 'tide', 'cross', 'sweep', 'pincer', 'gate'],
-    ['storm', 'armada', 'spear', 'escort', 'cross', 'storm', 'split', 'pincer', 'columns', 'flank', 'weave'],
-    ['armada', 'storm', 'pincer', 'flank', 'spear', 'split', 'gate', 'weave', 'tide', 'cross', 'storm', 'armada'],
+    ['storm', ['dart', 'sniper'], 'flank', ['carrier', 'guard'], 'columns', 'gate', ['splitter', 'sniper'], 'tide', 'storm', ['bomber', 'carrier']],
+    ['splitter', 'split', ['guard', 'bomber'], 'flank', 'storm', ['dart', 'dart'], 'cross', ['sniper', 'guard'], 'sweep', 'pincer', ['carrier', 'sniper']],
+    ['sniper', 'armada', ['dart', 'carrier'], 'escort', 'cross', ['sniper', 'splitter'], 'split', ['bomber', 'dart'], 'columns', 'storm', ['sniper', 'sniper']],
+    ['armada', ['guard', 'splitter'], 'pincer', ['bomber', 'carrier'], 'spear', 'split', ['dart', 'sniper'], 'weave', ['carrier', 'guard'], 'cross', 'storm', ['splitter', 'carrier']],
 ];
 export const missionCount = missions.length;
+const specialists = {
+    dart: { size: .127, ratio: .92, hp: 4, points: 280 },
+    sniper: { size: .148, ratio: .91, hp: 6, points: 350 },
+    bomber: { size: .18, ratio: .61, hp: 8, points: 450 },
+    guard: { size: .163, ratio: .82, hp: 7, points: 500 },
+    splitter: { size: .172, ratio: .63, hp: 5, points: 320 },
+    carrier: { size: .214, ratio: .77, hp: 13, points: 650 },
+};
 const craft = {
     scout: { size: .128, hp: 1, points: 100 },
     ace: { size: .143, hp: 3, points: 220 },
     tank: { size: .18, hp: 6, points: 400 },
+    ...specialists,
 };
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const decay = (n, dt) => Math.max(0, n - dt);
 const reviveDelay = 8;
+const respawnDuration = .55;
+const startY = .76;
 const unitX = g => Math.min(1, 1 / g.aspect);
 const unitY = g => Math.min(1, g.aspect);
 
@@ -87,7 +100,7 @@ function beginSector(g) {
     g.wave = 1;
     g.totalWaves++;
     g.waves = g.endless ? 4 : missions[g.level - 1].length;
-    g.interval = 5.1 - .11 * g.difficulty;
+    g.interval = Math.max(3, 4.72 - .15 * g.difficulty - (g.mode === 'duo' ? .28 : 0));
     g.sectorAt = g.time;
     g.bossAt = g.time + g.waves * g.interval + 1.2;
     g.progress = 0;
@@ -97,7 +110,8 @@ function beginSector(g) {
 export function createGame(mode, level, loadout = {}, rushLevels = null) {
     const duo = mode === 'duo';
     const players = (duo ? [.29, .71] : [.5]).map(x => ({
-        x, y: .76, hp: 3, invuln: 0, shield: 0, power: 1, flash: 0, revive: 0, fire: 0, missile: 0,
+        x, startX: x, y: startY, hp: 3, invuln: 0, shield: 0, power: 1, flash: 0,
+        revive: 0, respawn: 0, fire: 0, missile: 0,
     }));
     const g = {
         mode, level, aspect: duo ? 4 / 3 : .75, time: 0, status: 'playing',
@@ -122,14 +136,15 @@ export function createGame(mode, level, loadout = {}, rushLevels = null) {
         drop(g, 'star', .21 + .08 * i, .43 + .052 * i);
         if (duo) drop(g, 'star', .79 - .08 * i, .43 + .052 * i);
     }
-    drop(g, 'shield', duo ? .84 : .71, duo ? .56 : .49);
-    if (duo) drop(g, 'shield', .16, .56);
+    drop(g, 'shield', duo ? .89 : .71, duo ? .56 : .49);
+    if (duo) drop(g, 'shield', .11, .56);
     return g;
 }
 
 function enemySize(g, e) {
-    e.w = craft[e.kind].size * unitX(g);
-    e.h = craft[e.kind].size * unitY(g) / 1.5;
+    const { size, ratio = 2 / 3 } = craft[e.kind];
+    e.w = size * unitX(g);
+    e.h = size * unitY(g) * ratio;
 }
 
 // Also covers rotations while the ready or pause overlay has stopped the clock.
@@ -142,11 +157,12 @@ export function fitGame(g, aspect) {
 }
 
 function spawn(g, kind, x, y, drift = 0, sway = 0) {
-    const hp = craft[kind].hp + (g.difficulty >= 4 && kind !== 'scout' ? 1 : 0);
+    const hp = craft[kind].hp + (kind === 'scout' ? 0 : Math.min(3, Math.floor(g.difficulty / 4)));
     const e = {
         x, y, startX: x, drift, sway, kind, hp, maxHp: hp,
-        speed: .158 + .014 * g.difficulty, tilt: 0, flash: 0,
-        fire: .49 + .17 * (g.enemies.length % 4), startY: Math.max(.045, y),
+        speed: .17 + .014 * g.difficulty, tilt: 0, flash: 0, age: 0,
+        fire: .38 + .13 * (g.enemies.length % 4), startY: Math.max(.045, y),
+        guarded: kind === 'guard', guardLeft: 1,
     };
     enemySize(g, e);
     g.enemies.push(e);
@@ -237,18 +253,26 @@ function formation(g) {
                 add(.81, .08 - i * .13, i === 0 ? 'ace' : 'scout', -.09, -.18);
             }
             break;
-        default:
-            throw new Error('Unknown formation ' + pattern);
+        default: {
+            const [lead, wing] = Array.isArray(pattern) ? pattern : [pattern];
+            const side = (g.level + Math.floor(g.wave / 2)) % 2 ? 1 : -1;
+            add(.5 + side * .345, g.wave === 1 ? .09 : .04, lead);
+            add(.5 - side * .345, wing ? -.21 : -.06, wing || (g.difficulty === 1 ? 'scout' : 'ace'));
+            add(.5, g.wave === 1 ? 0 : -.11, leader);
+            for (const edge of [-1, 1]) add(.5 + edge * .235, -.24, 'scout', -edge * .11);
+            if (g.mode === 'duo' || g.difficulty >= 5) {
+                for (const edge of [-1, 1]) add(.5 + edge * .14, -.48, leader, edge * .076);
+            }
+        }
     }
 
     if (g.wave === 1) {
         dropArrows(g, g.mode === 'duo' ? .29 : .5, g.mode === 'duo' ? .36 : .47);
     } else {
-        const lane = g.mode === 'duo' ? (mirror ? .18 : .39) : (mirror ? .66 : .34);
+        const lane = g.mode === 'duo' ? (mirror ? .13 : .43) : (mirror ? .71 : .29);
         dropArrows(g, lane, .17);
-        const supply = mirror ? .31 : .69;
-        if (g.wave === g.waves || g.wave % 4 === 0) drop(g, 'heart', supply, .03);
-        else if (g.wave % 3 === 0) drop(g, 'shield', supply, .03);
+        if (g.wave === g.waves || g.wave === 6) drop(g, 'heart', mirror ? .16 : .84, .03);
+        else if (g.wave === 4) drop(g, 'shield', .83, .03);
         waveHazards(g, mirror);
     }
 }
@@ -316,7 +340,7 @@ function updateHazards(g, dt) {
         } else if (h.kind === 'ice' && h.y > .39) {
             volley(g, h, 2, .31, .35);
         } else {
-            const i = g.players.findIndex(p => p.hp && near(g, h, p, h.r + .019));
+            const i = g.players.findIndex(p => p.hp && !p.respawn && near(g, h, p, h.r + .019));
             if (i < 0) return h.y < 1.07;
             hurt(g, i);
         }
@@ -381,9 +405,10 @@ function laser(g, owner) {
     for (const h of g.hazards) {
         if (overlaps(h, h.r * unitX(g))) hitHazard(g, h, damage, owner);
     }
-    for (const e of g.enemies) {
+    // forEach snapshots the length so the same pulse cannot kill freshly split scouts.
+    g.enemies.forEach(e => {
         if (overlaps(e, e.w / 2)) hitEnemy(g, e, damage, owner);
-    }
+    });
     const b = g.boss;
     const end = { x: p.x, y: 0 };
     if (b) {
@@ -466,12 +491,13 @@ function updateDrones(g, p, owner, dt) {
 
 function updateLink(g, dt) {
     const [a, b] = g.players;
-    g.linked = !!(a.hp && b.hp && near(g, a, b, .265));
+    g.linked = !!(a.hp && b.hp && !a.respawn && !b.respawn && near(g, a, b, .265));
     g.teamCooldown = decay(g.teamCooldown, dt);
     if (!a.hp || !b.hp) {
         g.teamLaser = g.linkCharge = 0;
         return;
     }
+    if (a.respawn || b.respawn) return;
     const joint = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - .085 * unitY(g) };
     if (!g.teamLaser && !g.teamCooldown) {
         g.linkCharge = g.linked ? Math.min(1, g.linkCharge + dt / 1.25) : decay(g.linkCharge, dt);
@@ -592,34 +618,130 @@ function volley(g, origin, count, speed, aim) {
 function destroy(g, e, owner) {
     e.hp = 0;
     event(g, 'kill', e, owner, craft[e.kind].points);
-    g.charge = Math.min(1, g.charge + .035);
+    g.charge = Math.min(1, g.charge + (g.mode === 'duo' ? .018 : .03));
     g.kills++;
-    const prize = g.kills % 13 === 0 ? 'heart' : 'star';
+    const prize = g.kills % 21 === 0 ? 'heart' : 'star';
     drop(g, prize, e.x, e.y, owner);
 }
 
+function launchScouts(g, e) {
+    for (const side of [-1, 1]) {
+        spawn(g, 'scout', e.x + side * e.w * .42, e.y, side * .11, -side * .06);
+    }
+}
+
 function hitEnemy(g, e, damage, owner) {
+    if (e.guarded) return;
     e.hp -= damage;
     e.flash = .08;
-    if (e.hp <= 0) destroy(g, e, owner);
-    else event(g, 'hit', e, owner);
+    if (e.hp > 0) return event(g, 'hit', e, owner);
+    destroy(g, e, owner);
+    // A lightning blast or shield collision clears the entire formation.
+    if (e.kind === 'splitter' && e.y < .4) launchScouts(g, e);
+}
+
+function aimAttack(g, e, dt) {
+    const dive = e.kind === 'dart';
+    if (!e.lock) {
+        const pilot = g.players.find(p => p.hp && (p.x < .5) === (e.x < .5)) || g.players.find(p => p.hp);
+        if (!pilot) return;
+        // Freeze the aim point for the entire warning. A dodge stays safe.
+        const duration = (dive ? 1.05 : 1.23) - Math.min(.29, .032 * g.difficulty);
+        e.lock = { x: pilot.x, y: pilot.y, left: duration, duration };
+    }
+    const dx = e.lock.x - e.x, dy = e.lock.y - e.y;
+    e.tilt = -Math.atan2(dx * g.aspect, dy);
+    e.lock.left -= dt;
+    if (e.lock.left > 0) return;
+    const travel = Math.hypot(dx * g.aspect, dy) / (dive ? .82 : 1.12);
+    const vx = dx / travel, vy = dy / travel;
+    if (dive) {
+        e.dive = true;
+        e.vx = vx;
+        e.speed = vy;
+    } else {
+        g.bullets.push({ x: e.x, y: e.y, vx, vy });
+        e.fire = .55;
+    }
+    e.lock = null;
+}
+
+function updateSpecialist(g, e, dt) {
+    // Give the taller Solo HUD room above the attack warnings.
+    const attackY = g.mode === 'solo' ? .27 : .2;
+    if (e.y < attackY || e.dive || e.leaving) {
+        e.y += e.speed * dt;
+        if (e.dive) e.x += e.vx * dt;
+        return;
+    }
+    e.age += dt;
+    const side = e.startX < .5 ? 1 : -1;
+    switch (e.kind) {
+        case 'dart':
+        case 'sniper':
+            e.fire -= dt;
+            if (e.lock || e.fire <= 0) {
+                aimAttack(g, e, dt);
+                if (e.kind === 'sniper' && !e.lock && e.age > 2.1) e.leaving = true;
+            }
+            break;
+        case 'bomber':
+        case 'carrier': {
+            const bomber = e.kind === 'bomber';
+            const span = bomber ? .42 : .25;
+            e.x = e.startX + side * span * (.5 - .5 * Math.cos(e.age * 1.65));
+            e.tilt = -.18 * side * Math.sin(e.age * 1.65);
+            e.fire -= dt;
+            if (e.fire <= 0 && e.age < 3.1) {
+                if (bomber) hazard(g, 'mine', e.x, e.y + .04);
+                else launchScouts(g, e);
+                e.fire = 1.52;
+            }
+            e.leaving = e.age >= 3.2;
+            break;
+        }
+        case 'guard': {
+            e.guardLeft = Math.max(0, 1 - (e.age % 1.95) / .92);
+            const guarded = e.guardLeft > 0;
+            if (e.guarded && !guarded) volley(g, e, 3, .24 + .014 * g.difficulty, 1);
+            e.guarded = guarded;
+            e.x = e.startX + side * .12 * Math.sin(e.age * 2);
+            e.leaving = e.age >= 3.85;
+            break;
+        }
+        case 'splitter':
+            e.x = e.startX + side * .23 * (.5 - .5 * Math.cos(e.age * 3));
+            e.y += dt * .058;
+            e.fire -= dt;
+            if (e.fire <= 0) {
+                volley(g, e, 2, .29, .82);
+                e.fire = 1.5;
+            }
+            e.leaving = e.age >= 2.65;
+            break;
+        default: break;
+    }
 }
 
 function updateEnemies(g, dt) {
     for (const e of g.enemies) {
         if (!e.hp) continue;
         enemySize(g, e);
+        e.flash = decay(e.flash, dt);
+        if (specialists[e.kind]) {
+            updateSpecialist(g, e, dt);
+            continue;
+        }
         e.y += e.speed * dt;
         // Followers start turning at the same point in the formation's path.
         const age = Math.max(0, e.y - e.startY) / e.speed;
         const phase = age * 1.5;
         e.x = clamp(e.startX + age * e.drift + e.sway * Math.sin(phase), .065, .935);
         e.tilt = clamp(-(e.drift + 1.5 * e.sway * Math.cos(phase)) * 1.6, -.4, .4);
-        e.flash = decay(e.flash, dt);
         if (e.y > .06) e.fire -= dt;
         if (e.fire <= 0 && e.y > .16 && e.y < .4 && !g.players.some(p => p.hp && near(g, p, e, .185))) {
-            const count = e.kind === 'tank' ? 3 : e.kind === 'ace' && g.difficulty > 2 ? 2 : 1;
-            volley(g, e, count, .184 + .022 * g.difficulty, e.kind === 'scout' ? .22 : .97);
+            const count = e.kind === 'tank' || (e.kind === 'ace' && g.difficulty >= 5) ? 3 : 1;
+            volley(g, e, count, .207 + .022 * g.difficulty, e.kind === 'scout' ? .5 : 1);
             e.fire = e.kind === 'scout' ? 5 : 1.22;
         }
     }
@@ -655,7 +777,9 @@ function detonate(g, shot, direct) {
     g.events.push({ type: 'nova', x: shot.x, y: shot.y, owner: shot.owner, r });
     const inRange = obj => obj !== direct && obj.hp && obj.y > .11 && near(g, shot, obj, r);
     for (const h of g.hazards) if (inRange(h)) hitHazard(g, h, shot.splash, shot.owner);
-    for (const e of g.enemies) if (inRange(e)) hitEnemy(g, e, shot.splash, shot.owner);
+    g.enemies.forEach(e => {
+        if (inRange(e)) hitEnemy(g, e, shot.splash, shot.owner);
+    });
 }
 
 function strike(g, shot) {
@@ -669,7 +793,8 @@ function strike(g, shot) {
             return true;
         }
     }
-    for (const e of g.enemies) {
+    for (let i = 0, count = g.enemies.length; i < count; i++) {
+        const e = g.enemies[i];
         if (!e.hp || e.y <= .11 || Math.abs(e.x - shot.x) > .5 * e.w + radius * unitX(g) ||
             Math.abs(e.y - shot.y) > .5 * e.h + radius * unitY(g)) continue;
         if (shot.passed?.includes(e)) continue;
@@ -710,7 +835,7 @@ function activateSpecial(g) {
     if (g.boss && g.boss.age >= 1) {
         // Snapshot the exposed parts. A single blast cannot skip a new phase.
         const targets = g.boss.parts.filter(part => shootable(g.boss, part));
-        for (const p of targets) damageBoss(g, p, Math.ceil(p.maxHp * .24), -1, combat);
+        for (const p of targets) damageBoss(g, p, Math.ceil(p.maxHp * .15), -1, combat);
     }
     g.charge = 0;
     return true;
@@ -718,11 +843,20 @@ function activateSpecial(g) {
 
 export { activateSpecial as useSpecial };
 
+function returnToStart(g, p) {
+    p.x = p.startX;
+    p.y = startY;
+    p.bank = 0;
+    g.linked = false;
+    if (p.drones) positionDrones(g, p);
+}
+
 function revive(g, i) {
     const p = g.players[i];
     p.hp = 2;
     p.revive = 0;
     p.invuln = 3;
+    returnToStart(g, p);
     event(g, 'revive', p, i);
 }
 
@@ -739,7 +873,7 @@ function collect(g, item, i) {
     const p = g.players[i];
     if (item.kind === 'star') {
         g.stars++;
-        g.charge = Math.min(1, g.charge + .07);
+        g.charge = Math.min(1, g.charge + (g.mode === 'duo' ? .04 : .06));
     } else if (item.kind === 'shield') {
         for (const pilot of g.players) if (pilot.hp) pilot.shield = 6;
     } else if (item.kind === 'boost') {
@@ -759,7 +893,7 @@ function updatePickup(g, item, dt) {
     for (let i = 0; i < g.players.length; i++) {
         const p = g.players[i];
         if (g.mode === 'duo' && i !== item.owner) continue;
-        if (!p.hp || !near(g, item, p, .145)) continue;
+        if (!p.hp || p.respawn || !near(g, item, p, item.kind === 'star' ? .145 : .105)) continue;
         if (near(g, item, p, .067)) {
             collect(g, item, i);
             return false;
@@ -773,7 +907,7 @@ function updatePickup(g, item, dt) {
 
 function hurt(g, i) {
     const p = g.players[i];
-    if (p.invuln > 0) return;
+    if (p.invuln > 0 || p.respawn) return;
     if (p.shield > 0) {
         event(g, 'block', p, i);
         return;
@@ -784,7 +918,12 @@ function hurt(g, i) {
     p.flash = .3;
     p.invuln = 2;
     event(g, 'damage', p, i);
-    if (p.hp > 0) return;
+    if (p.hp > 0) {
+        // Keep the hit effects at impact. Only this pilot returns to the launch lane.
+        returnToStart(g, p);
+        p.respawn = 1;
+        return;
+    }
     event(g, 'down', p, i);
     if (g.players.some(other => other.hp)) {
         p.revive = reviveDelay;
@@ -804,6 +943,7 @@ function updatePlayer(g, i, dt) {
         if (!p.revive) revive(g, i);
         return;
     }
+    if (p.respawn) return;
     p.shield = decay(p.shield, dt);
     p.invuln = decay(p.invuln, dt);
     p.missile = decay(p.missile, dt);
@@ -825,6 +965,7 @@ function flying(shot, dt) {
 export function step(g, dt) {
     if (g.status !== 'playing' || !(dt > 0)) return;
     g.time += dt;
+    for (const p of g.players) p.respawn = decay(p.respawn, dt / respawnDuration);
     g.beams = g.beams.filter(ray => (ray.life = decay(ray.life, dt / .135)) > 0);
     if (g.intermission) {
         g.shots.length = 0;
@@ -840,10 +981,7 @@ export function step(g, dt) {
         g.totalWaves++;
         formation(g);
     }
-    if (!g.boss && g.time >= g.bossAt) {
-        for (const p of g.players) p.watchX = p.x;
-        summonBoss(g, combat);
-    }
+    if (!g.boss && g.time >= g.bossAt) summonBoss(g, combat);
     if (g.boss) updateBoss(g, dt, combat);
     if (g.status !== 'playing' || g.intermission) return;
     for (let i = 0; i < g.players.length; i++) {
@@ -866,13 +1004,13 @@ export function step(g, dt) {
     if (g.status === 'won' || g.intermission) return;
     updateHazards(g, dt);
     g.bullets = g.bullets.filter(bullet => flying(bullet, dt) && !g.players.some((p, i) => {
-        if (!p.hp || !near(g, p, bullet, .038)) return false;
+        if (!p.hp || p.respawn || !near(g, p, bullet, .038)) return false;
         hurt(g, i);
         return true;
     }));
     g.enemies = g.enemies.filter(e => {
-        if (!e.hp || e.y > 1.1) return false;
-        const i = g.players.findIndex(p => p.hp && near(g, p, e, .024 + craft[e.kind].size * .3));
+        if (!e.hp || e.y > 1.1 || e.x < -.1 || e.x > 1.1) return false;
+        const i = g.players.findIndex(p => p.hp && !p.respawn && near(g, p, e, .024 + craft[e.kind].size * .3));
         if (i < 0) return true;
         hurt(g, i);
         if (g.players[i].shield > 0) destroy(g, e, i);

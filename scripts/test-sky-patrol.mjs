@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createGame, fitGame, missionCount, step, useSpecial as blast } from '../packages/sky-patrol/engine.js';
 import { bosses } from '../packages/sky-patrol/bosses.js';
 import { move } from '../packages/sky-patrol/controls.js';
+import { missionPicker } from '../packages/sky-patrol/menus.js';
 import {
-    allStars, catalog, equip, maxPower, readLog, recordFlight, rushLevels, saveEndless, saveRush, worlds,
+    allStars, catalog, equip, maxPower, readLog, recordFlight, rushLevels, saveEndless, saveRush, scenery, worlds,
 } from '../packages/sky-patrol/progress.js';
 
 function advance(game, frames = 1) {
@@ -46,6 +47,7 @@ function reachBoss(game) {
 function defeatBoss(game, fixedPower = false) {
     const { level, boss, bosses: defeated } = game;
     const speed = .85 * Math.min(1, 1 / game.aspect) / 60;
+    let firstRoundAt;
     for (let frame = 0; frame < 60 * 90 && game.bosses === defeated; frame++) {
         const targets = boss.parts.filter(part => part.active && part.hp > 0);
         game.players.forEach((pilot, i) => {
@@ -56,10 +58,16 @@ function defeatBoss(game, fixedPower = false) {
         });
         if (fixedPower) game.pickups.length = 0;
         advance(game);
+        if (boss.round && firstRoundAt === undefined) firstRoundAt = boss.age;
     }
     const powers = game.players.map(p => p.power).join('/');
     assert.equal(game.bosses, defeated + 1,
         `${game.mode} mission ${level} with ${game.loadout.weapon} power ${powers} stuck at ${boss.hint}`);
+    if (fixedPower && game.players[0].power === maxPower) {
+        const fight = `${game.mode} mission ${level} with MAX ${game.loadout.weapon}`;
+        assert.ok(boss.age >= 3 - 1 / 60, `${fight} ended after ${boss.age.toFixed(2)}s`);
+        assert.ok(firstRoundAt <= 3, `${fight} had no attack in the first three seconds`);
+    }
     if (level % 4 === 0) assert.ok(boss.enraged, 'Missing second phase in mission ' + level);
     if (level === 20) assert.equal(boss.phase, 2, 'Storm Fortress must reach its final stage');
 }
@@ -119,6 +127,16 @@ assert.ok(bosses.every(boss => boss.name && boss.hint));
 const log = readLog();
 assert.deepEqual(rushLevels(log), []);
 for (const mode of ['solo', 'duo']) {
+    worlds.forEach((world, index) => {
+        const picker = missionPicker(log, mode, index, true);
+        assert.doesNotMatch(picker, /data-boss/);
+        const cards = picker.match(/<button[^>]+data-action="mission".*?<\/button>/g);
+        assert.equal(cards.length, world.stops.length);
+        world.stops.forEach((stop, i) => {
+            assert.ok(cards[i].includes(scenery(world, mode)));
+            assert.ok(cards[i].includes(stop));
+        });
+    });
     for (let level = 1; level <= missionCount; level++) {
         const game = createGame(mode, level);
         assert.equal(log[mode].unlocked, level);
@@ -135,6 +153,43 @@ function incomingHit(game, index) {
     const { x, y } = game.players[index];
     game.bullets.push({ x, y, vx: 0, vy: 0 });
     advance(game);
+}
+
+const position = ({ x, y }) => [x, y];
+
+// Only the jet that loses a heart returns to its own launch point.
+for (const [mode, index] of [['solo', 0], ['duo', 0], ['duo', 1]]) {
+    const game = createGame(mode, 1, {}, [1]);
+    game.pickups.length = 0;
+    game.bossAt = 30;
+    const pilot = game.players[index];
+    const home = position(pilot);
+    game.players.forEach((_, i) => move(game, i, i ? -.1 : .1, -.15));
+    const expected = game.players.map(position);
+    assert.notDeepEqual(expected[index], home);
+    pilot.shield = 1;
+    incomingHit(game, index);
+    assert.deepEqual(game.players.map(position), expected);
+    pilot.shield = 0;
+    incomingHit(game, index);
+    expected[index] = home;
+    assert.equal(pilot.hp, 2);
+    assert.equal(pilot.respawn, 1);
+    assert.deepEqual(game.players.map(position), expected);
+    advance(game, 29);
+    move(game, index, .1, -.1);
+    assert.deepEqual(position(pilot), home);
+    collect(game, index, 'star');
+    assert.equal(game.stars, 0);
+    advance(game, 5);
+    assert.equal(pilot.respawn, 0);
+    assert.ok(pilot.invuln > 1.9);
+    move(game, index, .1, -.1);
+    const protectedPosition = position(pilot);
+    assert.notDeepEqual(protectedPosition, home);
+    incomingHit(game, index);
+    assert.deepEqual(position(pilot), protectedPosition);
+    assert.equal(pilot.hp, 2);
 }
 
 // Isolate the two pilots from other drops while waiting past the old eight-second timeout.
@@ -182,6 +237,80 @@ for (const mode of ['solo', 'duo']) {
     assert.ok(game.boss && game.players.every(p => p.power === maxPower));
 }
 
+// The first arrow is a free introduction. Parking in the starting lanes
+// should not keep upgrading the jets in either tablet orientation.
+for (const aspect of [3 / 4, 4 / 3]) {
+    const parked = createGame('duo', 1);
+    fitGame(parked, aspect);
+    reachBoss(parked);
+    for (const pilot of parked.players) assert.equal(pilot.power, 2);
+}
+
+// Find an actual campaign spawn, then isolate its attacks from escorts and pickups.
+function encounter(kind) {
+    for (let level = 1; level <= missionCount; level++) {
+        const game = createGame('solo', level);
+        const [pilot] = game.players;
+        pilot.fire = pilot.invuln = 90;
+        for (let frame = 0; frame < 60 * 75 && !game.boss; frame++) {
+            const enemy = game.enemies.find(e => e.kind === kind && e.y > .15);
+            if (enemy) {
+                game.enemies = [enemy];
+                game.interval = game.bossAt = Infinity;
+                game.hazards.length = game.bullets.length = game.pickups.length = 0;
+                return { game, enemy };
+            }
+            advance(game);
+        }
+    }
+    assert.fail('Missing campaign enemy ' + kind);
+}
+
+// Both the warning and the resulting trajectory must stay on the original target.
+for (const kind of ['dart', 'sniper']) {
+    const { game, enemy } = encounter(kind);
+    const { x, y } = game.players[0];
+    for (let i = 0; i < 120 && !enemy.lock; i++) advance(game);
+    assert.ok(enemy.lock);
+    move(game, 0, .25, 0);
+    advance(game, 15);
+    assert.equal(enemy.lock.x, x);
+    for (let i = 0; i < 120 && enemy.lock; i++) advance(game);
+    const attack = kind === 'dart' ? enemy : game.bullets[0];
+    const vy = kind === 'dart' ? attack.speed : attack.vy;
+    assert.ok(vy > 0 && Math.abs(attack.x + attack.vx * (y - attack.y) / vy - x) < .001);
+}
+
+function directHit({ game, enemy }, damage = 1) {
+    game.shots.push({ x: enemy.x, y: enemy.y, owner: 0, vx: 0, vy: -1, damage });
+    advance(game);
+}
+const guard = encounter('guard');
+directHit(guard);
+assert.equal(guard.enemy.hp, guard.enemy.maxHp);
+for (let i = 0; i < 120 && guard.enemy.guarded; i++) advance(guard.game);
+assert.equal(guard.game.bullets.length, 3);
+directHit(guard);
+assert.ok(guard.enemy.hp < guard.enemy.maxHp);
+
+const bomber = encounter('bomber').game;
+advance(bomber, 60);
+assert.ok(bomber.hazards.some(h => h.kind === 'mine'));
+const carrier = encounter('carrier').game;
+advance(carrier, 60);
+assert.equal(carrier.enemies.filter(e => e.kind === 'scout').length, 2);
+const splitter = encounter('splitter');
+directHit(splitter, splitter.enemy.hp);
+assert.deepEqual(splitter.game.enemies.map(e => e.kind), ['scout', 'scout']);
+const pulse = encounter('splitter');
+pulse.game.loadout.weapon = 'laser';
+Object.assign(pulse.game.players[0], { fire: 0, x: pulse.enemy.x, power: maxPower });
+advance(pulse.game);
+assert.deepEqual(pulse.game.enemies.map(e => e.kind), ['scout', 'scout']);
+const cleared = encounter('splitter').game;
+assert.ok(blast(cleared));
+assert.equal(cleared.enemies.length, 0);
+
 function firstVolley(weapon, power) {
     const game = createGame('solo', 1, { weapon }, [1]);
     game.players[0].power = power;
@@ -227,6 +356,38 @@ assert.deepEqual(hits('arc', maxPower), [7, 4, 4, 4, 4, 4, 0]);
 assert.deepEqual(hits('nova', 1), [5, 2, 0, 0]);
 assert.deepEqual(hits('nova', maxPower), [9, 5, 5, 0]);
 
+// Check real threats during the opening, even if the player never fires.
+for (const level of [1, 4, 20]) {
+    const game = createGame('solo', level, {}, [level]);
+    game.players[0].fire = 10;
+    reachBoss(game);
+    game.players[0].invuln = 0;
+    advance(game, 2.6 * 60 - 1); // reachBoss already stepped the first frame.
+    assert.ok(game.bullets.length || game.hazards.length, `Mission ${level} opened without a threat`);
+    if (level === 1) {
+        advance(game, 3.4 * 60);
+        assert.ok(game.damage > 0, 'A stationary pilot should take damage within six seconds');
+    }
+}
+
+// Keep a dodge safe once the crosshair appears, even as the UFO moves.
+const counter = createGame('duo', 1, {}, [1]);
+for (const p of counter.players) p.fire = 15;
+reachBoss(counter);
+const ufo = counter.boss;
+const [left, right] = counter.players;
+for (let i = 0; i < 180 && !ufo.counterAim; i++) advance(counter);
+assert.equal(ufo.counterAim.x, left.x);
+const aim = { ...ufo.counterAim };
+move(counter, 0, -.16, 0);
+advance(counter, 30);
+assert.equal(ufo.counterAim.x, aim.x);
+for (let i = 0; i < 90 && ufo.counterAim; i++) advance(counter);
+const shot = counter.bullets.at(-1);
+assert.ok(shot.vy > 0 && Math.abs(shot.x + shot.vx * (aim.y - shot.y) / shot.vy - aim.x) < .001);
+for (let i = 0; i < 240 && !ufo.counterAim; i++) advance(counter);
+assert.equal(ufo.counterAim.x, right.x);
+
 // Use isolated Boss Rush fights to check every weapon against shielded and
 // moving targets at both ends of its upgrade path.
 for (const { id: weapon } of catalog.weapon) {
@@ -249,6 +410,8 @@ collect(team, 0, 'boost');
 collect(team, 1, 'shield');
 assert.ok(team.players.every(pilot => pilot.shield > 0));
 const nolan = team.players[0];
+const nolanHome = position(nolan);
+move(team, 0, .1, -.15);
 nolan.shield = 0;
 nolan.hp = 1;
 incomingHit(team, 0);
@@ -256,10 +419,26 @@ assert.ok(nolan.revive > 0);
 collect(team, 1, 'heart');
 assert.ok(nolan.hp > 0 && team.rescues === 1);
 assert.equal(nolan.power, 2);
+assert.deepEqual(position(nolan), nolanHome);
+assert.equal(nolan.respawn, 0);
 move(team, 0, 1, 0);
 move(team, 1, -1, 0);
 advance(team, 80);
 assert.ok(team.beams.some(beam => beam.kind === 'team'));
+
+// Without a rescue heart, the downed jet also returns to its own lane.
+const unassisted = createGame('duo', 1, {}, [1]);
+unassisted.bossAt = 30;
+unassisted.pickups.length = 0;
+const teammate = unassisted.players[1];
+const teammateHome = position(teammate);
+move(unassisted, 1, -.1, -.15);
+teammate.hp = 1;
+incomingHit(unassisted, 1);
+assert.ok(teammate.revive > 0);
+advance(unassisted, 8 * 60 + 1);
+assert.ok(teammate.hp > 0 && unassisted.rescues === 0);
+assert.deepEqual(position(teammate), teammateHome);
 
 // An area blast must respect shields, node order and steering-only fights.
 for (const [level, exposed] of [[4, [0, 1]], [11, []], [17, [0]], [18, []], [19, []]]) {
@@ -283,6 +462,7 @@ for (const level of [11, 18]) {
     move(game, 0, boss.parts[0].x - pilot.x, 0);
     for (let i = 0; i < 60 * 4 && !boss.locked; i++) advance(game);
     assert.ok(boss.locked);
+    assert.equal(boss.counterAim, null);
     advance(game, 80);
     assert.equal(game.damage, 1);
     assert.equal(boss.hp, boss.maxHp);
