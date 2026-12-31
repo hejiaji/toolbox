@@ -1,4 +1,4 @@
-import { modes, worlds, worldFor, scenery, catalog, allStars, starSum, nextReward, badges, rating, rushLevels } from './progress.js';
+import { modes, worlds, worldFor, scenery, catalog, allStars, starSum, nextReward, badges, rating, rushLevels, maxPower, powerLabel } from './progress.js';
 import { bosses } from './bosses.js';
 
 export const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
@@ -19,6 +19,8 @@ export function howTo() {
         row('heart', 'Help each other', 'Shields protect both jets. Grab a heart to bring a fallen teammate back early.') +
         row('bossMark', 'Boss battles', 'Every mission has a different boss. Follow the hint at the bottom or pause for a closer look. Win its badge to add it to Boss Rush.') +
         row('zap', 'Lightning blast', 'Stars charge the bolt. Tap it in Solo Patrol. Twin Jets fires it automatically.') +
+        row('arrows', 'Power up', 'Catch orange arrows to upgrade your own jet up to MAX. Power lasts the whole flight. An unshielded hit drops you one level.') +
+        row('triple', 'Weapons', 'Mission stars unlock eight weapon types in the Hangar. Pick one for both pilots. Each new flight starts at level 1.') +
         row('star', 'Earn three stars', 'Win for one star. Collect 5 stars for another. Take at most 2 hits solo or 4 as a team for the third. Equip rewards in the Hangar.') +
         '<p class="keys">WASD for Nolan · Arrows for Saiya · Space for solo blast · P to pause</p>' +
         button('close', 'play', 'Got it!', 'primary');
@@ -94,26 +96,64 @@ export function rushMenu(log, practice = 0) {
         bossBadges(log, practice);
 }
 
-function equipment(log) {
+const starsNeeded = count => count + (count === 1 ? ' star' : ' stars');
+function earnings(log) {
     const total = allStars(log), next = nextReward(log);
-    const rows = Object.entries(catalog).map(([type, items]) => {
-        const options = items.map(item => {
+    return '<div class="earnings"><b>' + icon('star') + total + '</b>' +
+        (next ? 'Next · ' + next.name + ' at ' + starsNeeded(next.cost) : 'All gear unlocked!') + '</div>';
+}
+
+function equipment(log) {
+    const total = allStars(log);
+    const rows = ['aircraft', 'skin'].map(type => {
+        const options = catalog[type].map(item => {
             const locked = total < item.cost, selected = item.id === log.gear[type];
-            let picture = '<span class="weapon-pic ' + item.id + '">' + (item.id === 'missiles' ? '' : icon(item.id)) + '</span>';
-            if (type === 'aircraft') picture = '<canvas width="270" height="224" data-ship="' + item.id + '"></canvas>';
-            if (type === 'skin') picture = '<i class="paint ' + item.id + '"></i>';
+            const picture = type === 'aircraft' ? '<canvas width="270" height="224" data-ship="' + item.id + '"></canvas>' :
+                '<i class="paint ' + item.id + '"></i>';
             return '<button data-action="equip" data-type="' + type + '" data-id="' + item.id +
                 '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' + picture + item.name +
                 (locked ? '<small>' + icon('lock') + item.cost + icon('star') + '</small>' :
                     selected ? '<strong>' + icon('check') + '</strong>' : '') + '</button>';
         }).join('');
         return '<fieldset class="equipment ' + type + '"><legend>' +
-            { aircraft: 'Aircraft', skin: 'Paint', weapon: 'Weapon' }[type] + '</legend>' + options + '</fieldset>';
+            (type === 'aircraft' ? 'Aircraft' : 'Paint') + '</legend>' + options + '</fieldset>';
     }).join('');
-    return '<div class="earnings"><b>' + icon('star') + total + '</b>' +
-        (next ? 'Next · ' + next.name + ' at ' + next.cost + (next.cost === 1 ? ' star' : ' stars') : 'All gear unlocked!') + '</div>' +
-        rows + '<p class="tip">Tap to equip for both modes. You keep your stars.</p>';
+    return earnings(log) + rows + '<p class="tip">Tap to equip for both modes. You keep your stars.</p>';
 }
+
+function weapons(log, id, preview) {
+    const weapon = catalog.weapon.find(item => item.id === id);
+    const total = allStars(log);
+    const levels = weapon.perks.map((perk, i) => {
+        const power = i + 1;
+        return '<button data-action="inspect" data-id="' + id + '" data-power="' + power +
+            '" aria-label="Preview ' + powerLabel(power) + ', ' + perk + '" aria-pressed="' + (power === preview) + '">' +
+            (power === maxPower ? 'MAX' : power) + '</button>';
+    }).join('');
+    const cards = catalog.weapon.map(item => {
+        const owned = total >= item.cost;
+        const picked = item.id === log.gear.weapon;
+        const badge = owned ? (picked ? 'Equipped' : 'Ready') : icon('lock') + ' ' + item.cost + icon('star');
+        return '<button data-action="inspect" data-id="' + item.id + '" data-power="' + preview +
+            '" aria-pressed="' + (item.id === id) + '" aria-label="' + item.name +
+            (owned ? '' : ', unlock at ' + starsNeeded(item.cost)) + (picked ? ', equipped' : '') + '">' +
+            (picked ? '<strong>' + icon('check') + '</strong>' : '') +
+            '<span class="weapon-pic ' + item.id + '">' + (item.id === 'missiles' ? '' : icon(item.id)) + '</span>' +
+            item.name + '<small class="' + (owned ? 'earned' : '') + '">' + badge + '</small></button>';
+    }).join('');
+    const needed = weapon.cost - total;
+    const action = needed > 0 ? '<div class="locked-weapon">' + icon('lock') + 'Earn ' + needed +
+        ' more ' + (needed === 1 ? 'star' : 'stars') + ' to unlock ' + weapon.name + '</div>' : log.gear.weapon === id ?
+        button('close', 'check', weapon.name + ' equipped · Done', 'primary equipped') :
+        '<button class="primary" data-action="equip" data-type="weapon" data-id="' + id + '">' +
+        icon('check') + 'Equip ' + weapon.name + '</button>';
+    return earnings(log) + '<div class="range"><figure><canvas id="demo" width="340" height="340" aria-hidden="true"></canvas>' +
+        '<figcaption>Preview · ' + powerLabel(preview) + '</figcaption></figure><div><h3>' + weapon.name + '</h3>' +
+        '<div class="perk">' + weapon.perks[preview - 1] + '</div><div class="levels">' + levels + '</div>' +
+        '</div></div><div class="weapons">' + cards + '</div>' + action +
+        '<p class="tip">Tap a level to preview it. Every flight starts at Lv 1.<br>Catch orange arrows to power up. An unshielded hit costs one level.</p>';
+}
+
 function records(log) {
     return '<div class="records">' + Object.entries(modes).map(([mode, title]) => {
         const book = log[mode];
@@ -127,10 +167,12 @@ function records(log) {
         '<span>' + title + '<small>' + rule + '</small></span></div>').join('') + '</div>' + bossBadges(log);
 }
 
-export function hangarMenu(log, page) {
-    return '<div class="tabs">' + tab('page', 'gear', page, icon('hangarIcon') + 'Gear') +
+export function hangarMenu(log, page, id, preview) {
+    return '<div class="tabs">' + tab('page', 'weapons', page, icon('triple') + 'Weapons') +
+        tab('page', 'gear', page, icon('hangarIcon') + 'Gear') +
         tab('page', 'records', page, icon('cup') + 'Flight log') + '</div>' +
-        (page === 'gear' ? equipment(log) : records(log)) + button('close', 'check', 'Done', 'primary');
+        (page === 'weapons' ? weapons(log, id, preview) :
+            (page === 'gear' ? equipment(log) : records(log)) + button('close', 'check', 'Done', 'primary'));
 }
 
 function objectives(game) {
@@ -151,7 +193,9 @@ export function pauseMenu(game, book) {
     const tip = game.intermission ? '<p>Boss defeated!</p>' :
         '<h3 class="boss-name">' + boss.name + '</h3><p>' + (game.boss?.hint || boss.hint) + '</p>';
     const record = game.practice ? '' : '<div class="record">' + icon('cup') + 'Best ' + pad(highScore(game, book)) + '</div>';
-    return '<p>' + stage + '</p>' + record +
+    const weapon = catalog.weapon.find(item => item.id === game.loadout.weapon);
+    const levels = game.players.map((p, i) => (game.mode === 'solo' ? '' : (i ? 'Saiya ' : 'Nolan ')) + powerLabel(p.power));
+    return '<p>' + stage + '</p><p class="tip">' + weapon.name + ' · ' + levels.join(' · ') + '</p>' + record +
         objectives(game) + (game.boss || game.rush ? tip : '<p class="tip">' + world.hint + '</p>') +
         button('close', 'play', 'Resume', 'primary') + '<div id="actions">' + button('home', 'home', 'Home') +
         (game.endless || game.rush ? button('again', 'retry', 'Restart') : button('missions', 'map', 'Missions')) +
@@ -184,7 +228,7 @@ export function summary(game, book, rewards, last, newRecord, newBadge) {
     return '<p>' + top + '</p>' + stars +
         '<div class="score-big">' + pad(game.score) + '</div><p>' +
         (newRecord ? 'New record!' : 'Best ' + pad(highScore(game, book))) + '</p>' + badge +
-        (rewards.length ? button('gear', 'star', 'Unlocked ' + rewards.map(r => r.name).join(' + '), 'reward') : '') +
+        (rewards.length ? button('rewards', 'star', 'Unlocked ' + rewards.map(r => r.name).join(' + '), 'reward') : '') +
         (next ? button('next', 'play', 'Mission ' + (game.level + 1), 'primary') : again) +
         '<div id="actions">' + button('home', 'home', 'Home') +
         (game.rush ? button('rush', 'bossMark', 'Boss Rush') :

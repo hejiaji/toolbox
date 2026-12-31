@@ -3,12 +3,14 @@ import { controls, move } from './controls.js';
 import { createScene, paintModes, paintBoss, paintPreview } from './art.js';
 import * as sound from './audio.js';
 import { setupOffline } from './offline.js';
+import { version } from './version.js';
 
-import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, saveRush, rushLevels, equip, modes } from './progress.js';
+import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, saveRush, rushLevels, equip, modes, catalog, maxPower, powerLabel } from './progress.js';
 import { icon, button, pad, howTo, pauseMenu, missionPicker, endlessMenu, rushMenu, hangarMenu, summary, highScore } from './menus.js';
 import { bosses } from './bosses.js';
 
 const $ = selector => document.querySelector(selector);
+$('#version').textContent = 'v' + version;
 const home = $('#hangar'), sky = $('#sky'), canvas = $('#board'), panel = $('#panel');
 const pilots = [$('.nolan'), $('.saiya')], hearts = $('.scorebox .lives');
 const score = $('#score'), bolt = $('#bolt'), bossbar = $('#bossbar'), hints = $('#hints');
@@ -100,6 +102,7 @@ function dialog(kind, title, content) {
     input.reset();
     currentPanel = kind;
     panel.dataset.view = kind;
+    if (kind !== 'gear') delete panel.dataset.page;
     if (game) sound.scene('paused');
     panel.innerHTML = (kind === 'result' ? '' :
         '<button class="x" aria-label="Close" data-action="close">' + icon('close') + '</button>') +
@@ -142,11 +145,53 @@ function missions(mode, index = Math.floor((log[mode].level - 1) / 4)) {
     dialog('missions', game ? modes[mode] : 'Missions', missionPicker(log, mode, index, !game));
 }
 
-function hangar(page) {
-    const scroll = currentPanel === 'gear' ? panel.scrollTop : 0;
-    dialog('gear', 'Hangar', hangarMenu(log, page));
+// A separate flight shows the actual firing pattern. It has no audio or saves.
+async function previewWeapon(weapon, power) {
+    const view = $('#demo');
+    const sheets = ['planes', 'galaxy', 'planets'];
+    if (log.gear.aircraft !== 'classic') sheets.push('fleet');
+    if (weapon === 'missiles' || (weapon === 'standard' && power === maxPower)) sheets.push('hazards');
+    const ready = await Promise.all(sheets.map(loadArt));
+    if (!view?.isConnected || !panel.open) return;
+    if (!ready.every(Boolean)) {
+        view.parentElement.querySelector('figcaption').textContent = 'Preview unavailable';
+        return;
+    }
+    const demo = createGame('solo', 1, { ...log.gear, weapon });
+    demo.players[0].power = power;
+    fitGame(demo, 1);
+    const scene = createScene(view, art, demo, 'galaxy');
+    const row = demo.enemies.map(e => ({ ...e, speed: .09, fire: Infinity }));
+    demo.pickups.length = 0;
+    demo.bossAt = demo.interval = Infinity;
+    let last = 0, waveAt = 0;
+    function frame(now) {
+        if (!view.isConnected || !panel.open) return;
+        requestAnimationFrame(frame);
+        if (now - last < 1000 / 30) return;
+        const dt = Math.min(.06, (now - last) / 1000);
+        last = now;
+        if (demo.time >= waveAt) {
+            demo.enemies = row.map(e => ({ ...e }));
+            waveAt += 2.7;
+        }
+        demo.players[0].x = .5 + .265 * Math.sin(demo.time * 1.55);
+        for (let remaining = dt; remaining > 0; remaining -= 1 / 60) step(demo, Math.min(remaining, 1 / 60));
+        demo.pickups.length = demo.bullets.length = 0;
+        for (const event of demo.events) if (event.type !== 'shoot') scene.burst({ ...event, points: 0 });
+        demo.events.length = 0;
+        scene.draw(demo, demo.time, dt, false);
+    }
+    requestAnimationFrame(frame);
+}
+
+function hangar(page, id = log.gear.weapon, power = 1) {
+    const scroll = currentPanel === 'gear' && panel.dataset.page === page ? panel.scrollTop : 0;
+    panel.dataset.page = page;
+    dialog('gear', 'Hangar', hangarMenu(log, page, id, power));
     panel.scrollTop = scroll;
-    refreshPlanes();
+    if (page === 'weapons') previewWeapon(id, power);
+    else if (page === 'gear') refreshPlanes();
 }
 
 function result() {
@@ -286,6 +331,15 @@ function hud() {
         const label = p.revive ? Math.ceil(p.revive) + 's' : names[i].toUpperCase();
         if (name.textContent !== label) name.textContent = label;
         if (duo) lives(pilot.querySelector('.lives'), p.hp);
+        if (duo || i === 0) {
+            const badge = pilot.querySelector('.power');
+            const description = (duo ? names[i] + ' ' : '') + 'weapon power ' + p.power + ' of ' + maxPower;
+            if (badge.getAttribute('aria-label') !== description) {
+                badge.innerHTML = icon('arrows') + powerLabel(p.power);
+                badge.setAttribute('aria-label', description);
+                badge.classList.toggle('max', p.power === maxPower);
+            }
+        }
     });
     const boss = state === 'playing' && game.boss;
     bossbar.hidden = bossTip.hidden = !boss;
@@ -427,13 +481,20 @@ document.addEventListener('click', event => {
             else if (levels.length) begin(target.dataset.id, levels[0], levels);
             break;
         }
-        case 'gear': hangar('gear'); break;
+        case 'gear': hangar('weapons'); break;
+        case 'rewards': {
+            const weapon = rewards.find(reward => catalog.weapon.some(item => item.id === reward.id));
+            if (weapon) hangar('weapons', weapon.id);
+            else hangar('gear');
+            break;
+        }
+        case 'inspect': hangar('weapons', target.dataset.id, Number(target.dataset.power)); break;
         case 'page': hangar(target.dataset.id); break;
         case 'equip':
             if (equip(log, target.dataset.type, target.dataset.id)) {
                 save();
                 sound.play('star');
-                hangar('gear');
+                hangar(target.dataset.type === 'weapon' ? 'weapons' : 'gear');
             }
             break;
         case 'solo': case 'duo': begin(action, log[action].level); break;

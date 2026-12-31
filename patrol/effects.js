@@ -153,11 +153,22 @@ export function drawBeams(c, g, w, h, u, t) {
     c.save();
     c.lineCap = c.lineJoin = 'round';
     for (const ray of g.beams) {
-        const color = ray.owner === -1 ? '#fd68f3' : ray.owner ? '#ff9b27' : '#23d8ff';
+        const arc = ray.kind === 'arc';
+        const color = arc ? ray.owner ? '#ffab39' : '#7e86ff' :
+            ray.owner === -1 ? '#fd68f3' : ray.owner ? '#ff9b27' : '#23d8ff';
         const width = ray.width * u;
         c.globalAlpha = Math.sqrt(ray.life);
         c.beginPath();
         c.moveTo(ray.x * w, ray.y * h);
+        if (arc) {
+            const dx = (ray.toX - ray.x) * w, dy = (ray.toY - ray.y) * h;
+            const length = Math.hypot(dx, dy);
+            const steps = Math.ceil(length / (.042 * u));
+            for (let i = 1; i < steps; i++) {
+                const jolt = Math.sin(i * 15.1 + Math.floor(t * 17)) * width * .45 / length;
+                c.lineTo(ray.x * w + dx * i / steps - dy * jolt, ray.y * h + dy * i / steps + dx * jolt);
+            }
+        }
         c.lineTo(ray.toX * w, ray.toY * h);
         stroke(c, color + '56', width);
         stroke(c, color, width * .5);
