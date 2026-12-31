@@ -78,12 +78,15 @@ button svg { pointer-events:none }
 }
 .dock button>svg {width:1.28em;height:1.28em;color:#70eaff}
 .dock button:first-child>svg {color:#ffcf50}
-.dock button:last-child>svg {width:1.65em;color:#e897ff}
+.dock [data-action=endless]>svg {width:1.65em;color:#e897ff}
+.dock [data-action=rush]>svg {color:#ff817b}
 #total {display:flex;gap:.16em;align-items:center;color:#fff5b3;line-height:1;font-size:.92em}
 #total svg {color:#ffcf35;filter:drop-shadow(0 .08em #af5614)}
-@media(max-width:525px) {
-    .dock { gap:1.2vw;font-size:min(3.85vw,17px) }
-    .dock button { padding-inline:.65em;gap:.22em }
+@media(max-width:550px) {
+    #hangar { --dock:max(54px,6.7dvh) }
+    .dock { gap:1.2vw;font-size:clamp(12px,3.6vw,17px);margin:auto;width:94vw }
+    .dock button { position:relative;flex:1;padding-inline:.14em;gap:.08em;flex-direction:column;border-radius:1.1em }
+    #total { position:absolute;top:-.34em;right:-.12em;background:#073377;border-radius:1em;font-size:.76em;padding:.12em .22em }
 }
 #loading {z-index:3; position:absolute; inset:auto 50% 23% auto;transform:translateX(50%);padding:.52em 1.18em;border-radius:3em;white-space:nowrap;background:#002964dd;font-size:clamp(18px,3.5 * var(--u),32px) }
 @media(max-aspect-ratio:11/10){
@@ -148,6 +151,31 @@ button svg { pointer-events:none }
 #bossbar { position:absolute;top:var(--safe-top);left:50%;transform:translateX(-50%);background:#250333; border:.38em solid #ffe5ff; box-shadow:0 0 0 .23em #3e004f,0 .35em .54em #281640a8; border-radius:2em;padding:.38em;width:44%;height:3.9em;overflow:hidden }
 #bossbar div { height:100%;border-radius:2em;background:repeating-linear-gradient(110deg,transparent 0 4.5em,#86003d 4.55em 4.85em),linear-gradient(#fe84e3,#ff207e 51%,#db0451);transform-origin:left }
 #sky:not(.duo) #bossbar { top:calc(var(--safe-top) + max(51px,12em));height:2.65em;width:37% }
+#boss-intro {
+    position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(100%,24em);
+    font-size:clamp(17px,min(6.2vw,4.8dvh),52px);text-align:center;line-height:1.12;
+    background:linear-gradient(90deg,transparent,#250653eb 16% 84%,transparent);padding:.31em 0 .46em;
+    text-shadow:0 .095em #4b1157;animation:challenge 1.8s both;
+}
+#boss-intro::before,#boss-intro::after {content:'';position:absolute;inset:0 9% auto;height:.09em;background:linear-gradient(90deg,transparent,#ff4581,#ffe68d,#ff4581,transparent)}
+#boss-intro::after {top:auto;bottom:0}
+#boss-intro small {display:block;color:#ffe375;font-size:.48em;letter-spacing:.14em;line-height:1.45}
+#boss-intro strong {font-weight:normal}
+#boss-intro:not([hidden])~#callout {visibility:hidden}
+@keyframes challenge {
+    0% {opacity:0;transform:translate(-65%,-50%)}
+    14%,80% {opacity:1;transform:translate(-50%,-50%)}
+    100% {opacity:0;transform:translate(-35%,-50%)}
+}
+#boss-tip {
+    position:absolute;bottom:max(1.8dvh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;
+    max-width:48%;display:flex;align-items:center;gap:.46em;border-radius:1em;text-align:center;text-wrap:balance;
+    background:#08174bef;box-shadow:inset 0 0 0 .09em #93eaff,0 .16em .3em #00194c80;color:#fff;
+    padding:.42em .85em;font-size:clamp(14px,2.54em,26px);line-height:1.13;
+}
+#boss-tip svg {width:1.26em;height:1.26em;color:#ffe377}
+.enraged #boss-tip {background:#6a1649f0;box-shadow:inset 0 0 0 .11em #ffca50,0 0 .54em #ff4773}
+.enraged #bossbar div {background:linear-gradient(#ffe689,#ffa21c 51%,#ff3a31)}
 .special { position:absolute;width:clamp(63px,14em,145px);aspect-ratio:1;right:var(--safe-r);bottom:var(--safe-bottom);border-radius:50%;padding:0;font-size:inherit;border:.4em solid #fff9c3;box-shadow:0 0 0 .38em #a0520c,0 .8em .7em #00163980;background:conic-gradient(#ffd226 var(--charged),#243d71 var(--charged)) }
 .special::before { content:'';position:absolute;inset:9%;border-radius:50%;background:linear-gradient(#2475cd,#042460);box-shadow:inset 0 .72em #ffffff33,0 0 0 .21em #993000 }
 .special svg { position:relative;width:57%;height:70%;color:#ffc70d;filter:drop-shadow(0 .41em #f06402) }
@@ -173,6 +201,10 @@ button svg { pointer-events:none }
     .duo #hints { padding-bottom:33dvh; gap:5vw }
     .duo .hint { font-size:4.2vw }
     .duo #bossbar { width:39%;left:53%;height:4.6em }
+    .boss:not(.duo) .mission {width:44px;height:44px}
+    .boss:not(.duo) .mission span,.boss:not(.duo) .mission:disabled {display:none}
+    #boss-tip {max-width:57%;font-size:clamp(13px,3.8vw,20px);padding:.48em .6em}
+    .boss:not(.duo) #boss-tip {left:47%}
 }
 
 /* Flight log, help and pause panels */
@@ -216,7 +248,7 @@ dialog[data-view=missions] h2,dialog[data-view=gear] h2 { font-size:1.5em;margin
 .tabs button svg { width:1.26em;height:1.12em }
 .tabs button[data-id=duo][aria-pressed=true] { background:linear-gradient(#ffad1e,#ed5600);box-shadow:0 .12em #90310a;text-shadow:0 .07em #913218 }
 .world-list { display:flex;gap:.45em;margin:.82em 0 }
-.world-list button,.flight-log button,.destination {
+.world-list button,.flight-log button {
     background-color:#073c80;background-position:center;background-size:cover;color:white;
     box-shadow:0 .14em #023464;border-radius:.72em;text-shadow:0 .07em .05em #001230;
 }
@@ -229,25 +261,20 @@ dialog[data-view=missions] h2,dialog[data-view=gear] h2 { font-size:1.5em;margin
 .world-list button { flex:1;height:2.04em;min-height:38px;gap:.28em;font-size:1.12em;border-radius:.54em }
 .world-list button svg { width:.68em;height:.68em }
 .world-list button[aria-pressed=true],.flight-log button[aria-current=true] {outline:.16em solid #ffae14;outline-offset:.035em}
-.destination { display:flex;align-items:center;text-align:left;justify-content:space-between;position:relative;overflow:hidden;height:6.41em;padding:.65em 1.04em }
-.destination::before { content:'';position:absolute;inset:0;background:linear-gradient(90deg,#00143ccb,transparent) }
-.destination div { z-index:1;flex-shrink:0 }
-.destination small { color:#ffda61;letter-spacing:.12em;font-size:.64em }
-.destination h3 { font-size:1.35em;line-height:1.15;margin:.15em 0 }
-.destination span { font-size:.82em;color:#d1ebff }
-.destination canvas { width:47%;height:auto;filter:drop-shadow(0 .3em .19em #03093691) }
-.flight-log { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5em;margin-top:.71em }
-.flight-log button { flex-direction:column;gap:.24em;justify-content:flex-end;padding:.54em .13em;color:white;position:relative;isolation:isolate }
-.flight-log button::after {content:'';position:absolute;inset:0;background:linear-gradient(transparent 20%,#021a40cc);border-radius:inherit;z-index:-1}
-.flight-log .galaxy {padding-top:.16em }
-.flight-log .galaxy::before { content:'';width:3.56em;max-width:100%;aspect-ratio:1;background:url(assets/planets.png) 0 0/200% 200%;margin-bottom:-.3em }
-.flight-log [data-level="2"]::before { background-position:100% 0 }
-.flight-log [data-level="3"]::before { background-position:0 100% }
-.flight-log [data-level="4"]::before { background-position:100% 100% }
-.flight-log b { font-size:1.89em;line-height:1.32;font-weight:normal }
-.flight-log .galaxy b { position:absolute;left:.28em;top:.21em;line-height:1;font-size:1.06em }
-.flight-log span { font-size:.81em;white-space:nowrap }
-.flight-log button:disabled { filter:saturate(.58);opacity:.75 }
+.destination { font-size:1.28em;color:#0d4588 }
+.hazard-tip {font-size:.76em}
+.flight-log { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.74em;margin-top:.76em }
+.flight-log button {
+    display:grid;grid-template-columns:auto auto;justify-items:center;gap:.16em .5em;
+    padding:.3em .28em .48em;position:relative;isolation:isolate;
+}
+.flight-log button::after { content:'';position:absolute;inset:0;background:linear-gradient(#001745b8,transparent 38%,#061942f7 83%);border-radius:inherit;z-index:-1 }
+.flight-log canvas,.flight-log span { grid-column:1/-1 }
+.flight-log canvas { width:6.9em;max-width:96%;height:auto;filter:drop-shadow(0 .12em .13em #030934b8) }
+.flight-log .stop { display:flex;align-items:center;gap:.45em;font-size:.76em;color:#e4f7ff }
+.flight-log b { font-weight:normal;color:#18355b;padding:.07em .36em;border-radius:.44em;background:#ffdf69;text-shadow:none }
+.flight-log .rival {font-size:.93em;line-height:1.15}
+.flight-log button:disabled { filter:saturate(.5);opacity:.85 }
 .flight-log small { display:flex;gap:.23em;align-items:center;border-radius:1em;padding:.23em .45em; background:#071f4bbb;font-size:.7em }
 .flight-log small svg { color:#ffd832 }
 .rating { display:flex;gap:.14em;justify-content:center;color:#c0cde5;filter:drop-shadow(0 .045em #942e0549) }
@@ -298,7 +325,32 @@ dialog[data-view=gear] .primary {font-size:1.02em;margin-top:.69em;padding-block
 .badges svg {height:1.48em;width:1.48em}
 .badges small {display:block;margin-top:.14em;line-height:1.15;font-size:.79em;font-family:system-ui,sans-serif;font-weight:580}
 
-/* Endless mode */
+/* Shared campaign medals and replay modes */
+.badge-title {display:flex;justify-content:center;align-items:center;gap:.55em;margin:1.22em auto .76em;color:#104482}
+.badge-title span {font-size:.83em;border-radius:1em;background:#ffe088;color:#703515;padding:.15em .6em}
+.boss-badges {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.88em .27em}
+.boss-label {display:block;font-size:max(.68em,11px);line-height:1.08;color:#465a73;text-wrap:balance}
+.won .boss-label {color:#073f83}
+.boss-badges button {display:block;align-self:start}
+.boss-badges button[aria-pressed=true] .medal {outline:.15em solid #087ce9;outline-offset:.14em}
+.all-bosses {min-height:40px;margin:.62em auto 0;padding:.5em .82em;gap:.4em;color:#063f85;font-size:.86em;background:#daeafb;border-radius:2em}
+dialog[data-view=result]>canvas {width:48%;height:auto}
+.medal {
+    position:relative;display:grid;place-items:center;width:min(4.35em,94%);aspect-ratio:1;margin:0 auto .45em;
+    border-radius:50%;border:.15em solid #9aaec3;background:linear-gradient(#bacee3,#8295af);
+    box-shadow:0 .17em #566f92,inset 0 .18em #7785a170;
+}
+.medal canvas {position:absolute;width:112%;height:auto;filter:grayscale(1) brightness(.54);opacity:.68}
+.medal i {position:absolute;bottom:-.08em;right:-.1em;background:#354e75;border-radius:50%;padding:.17em;color:white}
+.medal i svg {height:.8em;width:.8em}
+.won .medal {background:radial-gradient(#71e3ff,#176cdb 72%);border-color:#ffdc46;box-shadow:0 .18em #c16900,inset 0 .18em #07439370}
+.won .medal i {background:#0e9150;box-shadow:0 0 0 .08em #e0ffb3}
+.won .medal canvas,.new-badge canvas {filter:drop-shadow(0 .1em .05em #00336e8f);opacity:1}
+.new-badge {background:#ffdf7c;box-shadow:0 .14em #da880d;border-radius:.87em;margin:.8em auto 0;padding:.34em .64em;gap:.68em;text-align:left;color:#713411;font-size:.9em}
+.new-badge canvas {width:4.7em}
+.new-badge small {display:block;letter-spacing:.08em;font-size:.72em;color:#9b4e0b}
+.new-badge svg {width:1.4em;height:1.4em}
+.boss-name {margin:.75em auto .24em}
 .endless-cards {display:grid;gap:.86em;margin-top:1.25em}
 .launch {position:relative;justify-content:space-between;padding:.74em .88em .74em 5.1em;border-radius:1em;background:linear-gradient(#157df1,#0849ac);box-shadow:0 .19em #00387d;color:white;text-align:left;text-shadow:0 .09em #053c97}
 .launch.duo {background:linear-gradient(#ff9a1c,#de4904);box-shadow:0 .19em #8f2905;text-shadow:0 .09em #a0380c}
@@ -307,6 +359,7 @@ dialog[data-view=gear] .primary {font-size:1.02em;margin-top:.69em;padding-block
 .launch small {letter-spacing:.085em}
 .launch .mode-icon {width:5em;position:absolute;left:0;top:50%;transform:translateY(-50%);filter:drop-shadow(0 .18em .06em #07285e7a)}
 @media (min-width:600px) and (min-height:570px) {
+    dialog[data-view=missions] {font-size:clamp(15px,min(4vw,2.62dvh),26px)}
     dialog[data-view=guide],dialog[data-view=gear] {
         width:min(92vw,32em);font-size:clamp(16px,2.6dvh,25px);padding:1.02em 1.25em 1.15em
     }
@@ -316,17 +369,18 @@ dialog[data-view=gear] .primary {font-size:1.02em;margin-top:.69em;padding-block
     .instructions p { font-size:.86em }
 }
 @media(max-width:525px) {
-    dialog[data-view=gear],dialog[data-view=missions] {padding-inline:.86em}
-    .destination { padding:.42em .65em }
-    .destination h3 {font-size:1.22em}
-    .destination canvas {width:43%}
-    .flight-log span {font-size:.73em}
+    dialog[data-view=gear],dialog[data-view=missions],dialog[data-view=rush] {padding-inline:.86em}
+    .flight-log .rival {font-size:.83em}
+    .flight-log button {gap:.2em .16em}
     .equipment button {font-size:.81em}
     .equipment button:disabled {padding-top:1em}
     .equipment small {top:.12em;right:.18em}
 }
 @media(max-height:570px) and (orientation:landscape) {
-    dialog[data-view=gear],dialog[data-view=missions] {width:min(89vw,34em);font-size:clamp(12px,3.55dvh,18px)}
+    dialog[data-view=gear],dialog[data-view=missions] {width:min(89vw,40em);font-size:clamp(12px,3.55dvh,18px)}
+    .flight-log {grid-template-columns:repeat(4,minmax(0,1fr))}
+    .flight-log .rival {font-size:.84em}
+    .flight-log button {gap:.2em .12em}
     .equipment canvas {height:3.85em}
     .equipment button {min-height:40px}
 }
@@ -342,4 +396,4 @@ dialog[data-view=gear] .primary {font-size:1.02em;margin-top:.69em;padding-block
     dialog .x { width:2.35em;height:2.35em }
     #actions { margin-top:1em }
 }
-@media(prefers-reduced-motion:reduce) { .title,.mode-icon,.hint svg,dialog[open],.special:enabled { animation:none } }
+@media(prefers-reduced-motion:reduce) { .title,.mode-icon,.hint svg,dialog[open],.special:enabled,#boss-intro { animation:none } }

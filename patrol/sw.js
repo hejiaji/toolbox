@@ -1,4 +1,4 @@
-self.patrolRevision = '19d4ec03315b05b2';
+self.patrolRevision = '98520ccc7efdf2c6';
 /* eslint-env serviceworker, es2020 */
 // The production build stamps a new revision when the game or its artwork changes.
 const worker = globalThis;
@@ -7,9 +7,10 @@ const prefix = 'ns-sky-patrol:' + scope + ':';
 const cacheName = prefix + (worker.patrolRevision || 'preview');
 const files = new Set([
     './', 'manifest.webmanifest', 'sky.css', 'game.js', 'art.js', 'audio.js', 'controls.js',
-    'effects.js', 'engine.js', 'menus.js', 'offline.js', 'progress.js',
+    'effects.js', 'engine.js', 'bosses.js', 'boss-art.js', 'menus.js', 'offline.js', 'progress.js',
     'assets/LilitaOne-Regular.ttf', 'assets/LilitaOne-OFL.txt',
     'assets/space-cover.png', 'assets/logo.png', 'assets/pilots.png', 'assets/planes.png',
+    'assets/rivals.png', 'assets/titans.png',
     'assets/planets.png', 'assets/bosses.png', 'assets/fleet.png', 'assets/hazards.png',
     'assets/galaxy.png', 'assets/islands.png', 'assets/night.png', 'assets/volcano.png',
     'assets/ice.png', 'assets/storm.png',

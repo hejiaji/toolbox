@@ -1,3 +1,5 @@
+import { nextEndless, summonBoss, positionBoss, damageBoss, shootable, updateBoss } from './bosses.js';
+
 // Positions and velocities are fractions of the board. For a consistent hitbox
 // in either orientation, collision distances are fractions of its shorter edge.
 const missions = [
@@ -40,6 +42,8 @@ const unitX = g => Math.min(1, 1 / g.aspect);
 const unitY = g => Math.min(1, g.aspect);
 
 function event(g, type, position, owner = -1, points = 0, part) {
+    // Rush supplies and hazards can respawn forever. Only fighting the boss scores.
+    if (g.rush && points && !['hit', 'break', 'clear', 'won'].includes(type)) points = 0;
     g.score += points;
     g.events.push({ type, x: position.x, y: position.y, owner, points, part, kind: position.kind });
 }
@@ -59,13 +63,19 @@ function drop(g, kind, x, y, owner = -1) {
     g.pickups.push({ x: clamp(x, .09, .91), y, kind, owner });
 }
 
-// Survival visits one destination in each world per lap, mixing in later
-// missions on the next lap. The clock, score and total wave count never reset.
 function beginSector(g) {
-    if (g.endless) g.level = 1 + g.bosses % 5 * 4 + Math.floor(g.bosses / 5) % 4;
+    if (g.endless) g.level = nextEndless(g);
+    if (g.rush) g.level = g.rushLevels[g.bosses];
     g.worldIndex = Math.floor((g.level - 1) / 4);
     g.difficulty = g.endless ? Math.min(13, 1 + g.bosses * .9)
         : Math.min(4, g.level) + Math.max(0, g.level - 4) * .3;
+    if (g.rush) {
+        g.wave = g.waves = 0;
+        g.sectorAt = g.time;
+        g.bossAt = g.time + .55;
+        g.progress = 0;
+        return;
+    }
     g.wave = 1;
     g.totalWaves++;
     g.waves = g.endless ? 4 : missions[g.level - 1].length;
@@ -76,7 +86,7 @@ function beginSector(g) {
     formation(g);
 }
 
-export function createGame(mode, level, loadout = {}) {
+export function createGame(mode, level, loadout = {}, rushLevels = null) {
     const duo = mode === 'duo';
     const players = (duo ? [.29, .71] : [.5]).map(x => ({
         x, y: .76, hp: 3, invuln: 0, shield: 0, boost: 0, flash: 0, revive: 0, fire: 0, missile: 0,
@@ -84,13 +94,15 @@ export function createGame(mode, level, loadout = {}) {
     const g = {
         mode, level, aspect: duo ? 4 / 3 : .75, time: 0, status: 'playing',
         score: 0, stars: 0, kills: 0, charge: duo ? .25 : 1, progress: 0,
-        endless: level === 0, totalWaves: 0, damage: 0, rescues: 0, bosses: 0, intermission: 0,
+        rush: !!rushLevels?.length, rushLevels, deck: [],
+        endless: level === 0 && !rushLevels?.length, totalWaves: 0, damage: 0, rescues: 0, bosses: 0, intermission: 0,
         loadout: { aircraft: 'classic', skin: 'original', weapon: 'standard', ...loadout },
         linked: false, linkCharge: 0, teamLaser: 0, teamCooldown: 0, teamPulse: 0,
         beams: [], hazards: [],
         players, enemies: [], shots: [], bullets: [], pickups: [], boss: null, events: [],
     };
     beginSector(g);
+    if (g.rush) return g;
     for (let i = 0; i < 3; i++) {
         drop(g, 'star', .21 + .08 * i, .43 + .052 * i);
         if (duo) drop(g, 'star', .79 - .08 * i, .43 + .052 * i);
@@ -314,10 +326,9 @@ function seek(g, origin, team = false) {
         }
     }
     if (g.boss && g.boss.age >= 1) {
-        g.boss.parts.forEach((part, i) => {
-            // A pilot must still line up with the boss, even with homing gear.
-            if (i < 2 || g.boss.open) consider(part, .14);
-        });
+        for (const part of g.boss.parts) {
+            if (shootable(g.boss, part)) consider(part, .14);
+        }
     }
     if (team && target) return target;
     for (const obj of g.enemies) consider(obj);
@@ -354,12 +365,11 @@ function laser(g, owner) {
     }
     const b = g.boss;
     const end = { x: p.x, y: 0 };
-    if (b && b.age >= 1 && Math.abs(p.x - b.x) < b.w * .47) {
-        end.y = b.y;
-        const i = b.parts.findIndex((part, n) => (n < 2 || b.open) && overlaps(part, b.w * .095));
-        if (i >= 0) {
-            end.y = b.parts[i].y;
-            hitBoss(g, i, damage, owner);
+    if (b) {
+        const hit = b.parts.find(part => shootable(b, part) && overlaps(part, part.radius * unitX(g)));
+        if (hit) {
+            end.y = hit.y;
+            damageBoss(g, hit, damage, owner, combat);
         }
     }
     beam(g, owner, p, end, width, 'laser');
@@ -396,7 +406,7 @@ function updateLink(g, dt) {
     const owner = target.x < .5 ? 0 : 1;
     if (target.r) hitHazard(g, target, 2, owner);
     else if (target.kind) hitEnemy(g, target, 2, owner);
-    else hitBoss(g, g.boss.parts.indexOf(target), 2, owner);
+    else damageBoss(g, target, 2, owner, combat);
 }
 
 function shoot(g, p, owner) {
@@ -467,142 +477,29 @@ function updateEnemies(g, dt) {
     }
 }
 
-// Hotspots in each sprite, relative to its center and normalized by the
-// drawn width/height. The very same points drive hit tests and target rings.
-const weakPoints = [
-    [.28, .10, .28],
-    [.2524, .1508, .2765],
-    [.243, .1273, .2848],
-    [.1998, -.0324, .2235],
-    [.2644, .1361, .2599],
-];
-
-function positionBoss(g) {
-    const b = g.boss;
-    b.w = Math.min(.77, .94 * unitX(g));
-    b.h = b.w * g.aspect / 3;
-    const entry = clamp(b.age / 1.55, 0, 1);
-    b.y = .115 + b.h / 2 - (.13 + b.h) * (1 - entry) ** 2 + .014 * Math.sin(b.age * 1.32);
-    // In two-player mode the core always stays within range of both center lanes.
-    const travel = g.mode === 'duo' ? .05 * unitX(g) : .085;
-    b.x = .5 + travel * Math.sin(b.age * (.53 + g.difficulty * .057));
-    const [offset, wingY, coreY] = weakPoints[g.worldIndex];
-    b.parts.forEach((part, i) => {
-        part.x = b.x + (i === 2 ? 0 : i ? offset : -offset) * b.w;
-        part.y = b.y + (i === 2 ? coreY : wingY) * b.h;
-    });
-}
-
-function summonBoss(g) {
-    const factor = g.mode === 'duo' ? 1.9 : 1;
-    const wing = Math.round((22 + g.difficulty * 2) * factor);
-    const core = Math.round((43 + g.difficulty * 5) * factor);
-    const parts = [wing, wing, core].map(hp => ({ hp, maxHp: hp, flash: 0 }));
-    const hp = 2 * wing + core;
-    g.boss = { parts, open: false, hp, maxHp: hp, age: 0, fire: 2.3, round: 0, escorts: 7, supplies: 0 };
-    positionBoss(g);
-    event(g, 'boss', g.boss);
-}
-
-function bossAttack(g, b) {
-    const speed = .22 + g.difficulty * .022;
-    const alt = b.round % 2;
-    const core = b.parts[2];
-    const guns = b.open ? [core] : b.parts.slice(0, 2).filter(part => part.hp);
-    const targets = g.players.filter(p => p.hp);
-    const lane = targets[Math.floor(b.round / 2) % targets.length].x;
-    switch (g.worldIndex) {
-        case 0: // The mothership alternates fans with aimed shots.
-            if (b.open) volley(g, core, alt ? 1 : 5, speed, alt ? 1 : 0);
-            else guns.forEach((gun, i) => {
-                const wide = (b.round + i) % 2;
-                volley(g, gun, wide ? (g.difficulty > 3 ? 3 : 2) : 1, speed, wide ? 0 : 1);
-            });
-            break;
-        case 1: // The carrier drops mines and sweeps the lanes in pairs.
-            if (b.round % 3 === 1) {
-                for (const gun of guns) hazard(g, 'mine', gun.x, gun.y);
-            } else {
-                for (const gun of guns) volley(g, gun, b.open ? 4 : 2, speed, alt ? .8 : .3);
-            }
-            break;
-        case 2: // The dragon breathes a fire column between embers.
-            if (alt) {
-                hazard(g, 'lava', lane);
-            } else {
-                for (const gun of guns) volley(g, gun, b.open ? 5 : 3, speed, .24);
-            }
-            break;
-        case 3: // The robot launches clusters that split if left intact.
-            for (const gun of guns) {
-                if (alt) volley(g, gun, b.open ? 3 : 1, speed, 1);
-                else hazard(g, 'ice', gun.x, Math.min(.28, gun.y));
-            }
-            break;
-        case 4: // The fortress alternates marked strikes and bursts of gunfire.
-            if (alt) {
-                for (const gun of guns) volley(g, gun, b.open ? 3 : 2, speed, .53);
-            } else {
-                hazard(g, 'lightning', lane);
-                if (b.open && Math.abs(lane - .5) > .09) hazard(g, 'lightning', 1 - lane, .04, .85);
-            }
-            break;
-        default: break;
+function defeat(g, owner) {
+    const boss = g.boss;
+    g.bosses++;
+    g.progress = 1;
+    g.bullets.length = g.hazards.length = g.enemies.length = 0;
+    const next = g.endless || (g.rush && g.bosses < g.rushLevels.length);
+    const speedBonus = g.rush ? Math.max(0, 1500 - Math.floor(boss.age * 50)) : 0;
+    event(g, next ? 'clear' : 'won', boss, owner, 1500 + g.level * 250 + speedBonus);
+    if (!next) {
+        g.status = 'won';
+        return;
+    }
+    g.boss = null;
+    g.intermission = 1.3;
+    g.pickups.length = g.beams.length = 0;
+    g.teamLaser = g.linkCharge = 0;
+    // Boss Rush offers a little recovery, but doesn't reset the run after each boss.
+    if (g.rush) {
+        for (const p of g.players) if (p.hp) p.hp = Math.min(3, p.hp + 1);
     }
 }
 
-function updateBoss(g, dt) {
-    const b = g.boss;
-    b.age += dt;
-    positionBoss(g);
-    for (const part of b.parts) part.flash = decay(part.flash, dt);
-    b.fire -= dt;
-    if (b.fire <= 0) {
-        bossAttack(g, b);
-        b.fire = Math.max(1.28, 2.15 - .12 * g.difficulty - (b.open ? .22 : 0));
-        b.round++;
-    }
-    b.escorts -= dt;
-    if (b.escorts <= 0) {
-        if (g.difficulty > 1) {
-            spawn(g, 'scout', .09, .02, .045);
-            spawn(g, 'scout', .91, .02, -.045);
-        }
-        b.supplies++;
-        drop(g, b.supplies % 2 ? 'boost' : 'heart', b.supplies % 2 ? .45 : .55, .26);
-        b.escorts += 8;
-    }
-}
-
-function hitBoss(g, i, damage, owner) {
-    const b = g.boss;
-    const part = b.parts[i];
-    if (!part.hp || (i === 2 && !b.open)) return;
-    const amount = Math.min(part.hp, damage);
-    part.hp -= amount;
-    b.hp -= amount;
-    part.flash = .085;
-    event(g, 'hit', part, owner, 10 * amount, i);
-    g.charge = Math.min(1, g.charge + .005 * amount);
-    if (part.hp > 0) return;
-    event(g, 'break', part, owner, 500, i);
-    if (i === 2) {
-        g.bosses++;
-        g.progress = 1;
-        g.bullets.length = g.hazards.length = 0;
-        event(g, g.endless ? 'clear' : 'won', b, owner, 1500 + g.level * 250);
-        if (g.endless) {
-            g.boss = null;
-            g.intermission = 1.3;
-            g.enemies.length = g.pickups.length = 0;
-        } else g.status = 'won';
-    } else if (!b.parts[0].hp && !b.parts[1].hp) {
-        b.open = true;
-        b.fire = 1.45;
-        g.bullets.length = g.hazards.length = 0;
-        event(g, 'open', b.parts[2], owner);
-    }
-}
+const combat = { event, spawn, hurt, volley, hazard, drop, defeat };
 
 function strike(g, shot) {
     const damage = shot.kind === 'missile' ? 3 : 1;
@@ -620,15 +517,21 @@ function strike(g, shot) {
     }
     const b = g.boss;
     if (!b || b.age < 1) return false;
-    const hit = b.parts.some((part, i) => {
-        if (!part.hp || (i === 2 && !b.open)) return false;
-        if (Math.abs(shot.x - part.x) > b.w * (i === 2 ? .11 : .095) ||
-            Math.abs(shot.y - part.y) > b.h * .26) return false;
-        hitBoss(g, i, damage, shot.owner);
+    for (const part of b.parts) {
+        if (!shootable(b, part) || !near(g, shot, part, part.radius + .008)) continue;
+        damageBoss(g, part, damage, shot.owner, combat);
         return true;
-    });
-    // Armor stops shots aimed between the active parts.
-    return hit || (Math.abs(shot.x - b.x) < .46 * b.w && Math.abs(shot.y - b.y) < .08 * b.h);
+    }
+    if (b.level === 3) {
+        for (let i = 0; i < 3; i++) {
+            if (i !== b.copy && !b.flicker[i] && Math.abs(shot.y - b.y) < b.h * .23 &&
+                Math.abs(shot.x - b.x - (i - 1) * b.w * .36) < .13 * b.w) {
+                b.flicker[i] = 1.1;
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 function activateSpecial(g) {
@@ -640,8 +543,9 @@ function activateSpecial(g) {
     }
     g.enemies = g.enemies.filter(e => e.hp);
     if (g.boss && g.boss.age >= 1) {
-        const targets = g.boss.open ? [2] : [0, 1];
-        for (const i of targets) hitBoss(g, i, Math.ceil(g.boss.parts[i].maxHp * .24), -1);
+        // Snapshot the exposed parts. A single blast cannot skip a new phase.
+        const targets = g.boss.parts.filter(part => shootable(g.boss, part));
+        for (const p of targets) damageBoss(g, p, Math.ceil(p.maxHp * .24), -1, combat);
     }
     g.charge = 0;
     return true;
@@ -758,8 +662,12 @@ export function step(g, dt) {
         g.totalWaves++;
         formation(g);
     }
-    if (!g.boss && g.time >= g.bossAt) summonBoss(g);
-    if (g.boss) updateBoss(g, dt);
+    if (!g.boss && g.time >= g.bossAt) {
+        for (const p of g.players) p.watchX = p.x;
+        summonBoss(g, combat);
+    }
+    if (g.boss) updateBoss(g, dt, combat);
+    if (g.status !== 'playing' || g.intermission) return;
     for (let i = 0; i < g.players.length; i++) {
         updatePlayer(g, i, dt);
         if (g.status === 'won' || g.intermission) return;
@@ -768,6 +676,7 @@ export function step(g, dt) {
     if (g.status === 'won' || g.intermission) return;
     updateEnemies(g, dt);
     g.shots = g.shots.filter(shot => {
+        if (g.intermission || g.status !== 'playing') return false;
         if (shot.kind === 'missile') steerMissile(g, shot, dt);
         return flying(shot, dt) && !strike(g, shot);
     });
@@ -791,5 +700,6 @@ export function step(g, dt) {
         if (g.players[i].shield > 0) destroy(g, e, i);
         return false;
     });
-    g.progress = g.boss ? 1 - .25 * g.boss.hp / g.boss.maxHp : .75 * (g.time - g.sectorAt) / (g.bossAt - g.sectorAt);
+    if (g.rush) g.progress = g.boss ? 1 - g.boss.hp / g.boss.maxHp : 0;
+    else g.progress = g.boss ? 1 - .25 * g.boss.hp / g.boss.maxHp : .75 * (g.time - g.sectorAt) / (g.bossAt - g.sectorAt);
 }

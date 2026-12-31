@@ -1,14 +1,14 @@
 // Mission IDs remain stable across releases. Zero is reserved for Endless.
 export const worlds = [
-    { name: 'Outer Space', sky: 'galaxy', boss: 'Alien Mothership', stops: ['Saturn', 'Earth', 'Mars', 'Black Hole'],
+    { name: 'Outer Space', sky: 'galaxy', stops: ['Saturn', 'Earth', 'Mars', 'Black Hole'],
         hint: 'Blast the asteroids before they reach you.' },
-    { name: 'Tropical Islands', sky: 'islands', boss: 'Giant Aircraft', stops: ['Coral Bay', 'Palm Key', 'Reef Run', 'High Tide'],
+    { name: 'Tropical Islands', sky: 'islands', stops: ['Coral Bay', 'Palm Key', 'Reef Run', 'High Tide'],
         hint: 'Shoot floating mines before they burst.' },
-    { name: 'Volcano Valley', sky: 'volcano', boss: 'Fire Dragon', stops: ['Ember Hill', 'Ash Falls', 'Lava Lake', 'Fire Peak'],
+    { name: 'Volcano Valley', sky: 'volcano', stops: ['Ember Hill', 'Ash Falls', 'Lava Lake', 'Fire Peak'],
         hint: 'Dodge the warning stripes before lava erupts.' },
-    { name: 'Frozen Kingdom', sky: 'ice', boss: 'Ice Robot', stops: ['Frost Bay', 'Ice Cave', 'Glacier', 'Ice Palace'],
+    { name: 'Frozen Kingdom', sky: 'ice', stops: ['Frost Bay', 'Ice Cave', 'Glacier', 'Ice Palace'],
         hint: 'Break the ice clusters before they split.' },
-    { name: 'Storm City', sky: 'storm', boss: 'Storm Fortress', stops: ['Sky Pier', 'Skyline', 'Thunder', 'Storm Eye'],
+    { name: 'Storm City', sky: 'storm', stops: ['Sky Pier', 'Skyline', 'Thunder', 'Storm Eye'],
         hint: 'Fly out of marked lanes before lightning strikes.' },
 ];
 export const worldFor = level => worlds[Math.floor((level - 1) / 4)];
@@ -38,6 +38,10 @@ export const starSum = book => Object.values(book.ratings).reduce((sum, count) =
 export const allStars = log => starSum(log.solo) + starSum(log.duo);
 export const nextReward = log => rewards.find(item => item.cost > allStars(log));
 
+// A campaign win earns one shared badge. Existing saves already track each win.
+export const rushLevels = log => Array.from({ length: worlds.length * 4 }, (_, i) => i + 1)
+    .filter(level => log.solo.ratings[level] || log.duo.ratings[level]);
+
 export function equip(log, type, id) {
     if (!Array.isArray(catalog[type])) return false;
     const item = catalog[type].find(entry => entry.id === id);
@@ -60,7 +64,8 @@ function readBook(saved = {}) {
     }
     const endless = { score: count(saved.endless?.score), waves: count(saved.endless?.waves),
         bosses: count(saved.endless?.bosses) };
-    return { level, unlocked, best, ratings, endless };
+    const rush = { score: count(saved.rush?.score), bosses: Math.min(limit, count(saved.rush?.bosses)) };
+    return { level, unlocked, best, ratings, endless, rush };
 }
 
 export function readLog(saved) {
@@ -90,7 +95,7 @@ export function badges(log) {
 }
 
 export function rating(game) {
-    if (game.endless || game.status !== 'won') return 0;
+    if (game.endless || game.rush || game.status !== 'won') return 0;
     return 1 + Number(game.stars >= 5) + Number(game.damage <= game.players.length * 2);
 }
 
@@ -102,8 +107,19 @@ export function saveEndless(log, game) {
     record.bosses = Math.max(record.bosses, game.bosses);
 }
 
+export function saveRush(log, game) {
+    if (game.practice) return;
+    const record = log[game.mode].rush;
+    record.score = Math.max(record.score, game.score);
+    record.bosses = Math.max(record.bosses, game.bosses);
+}
+
 export function recordFlight(log, game) {
     const book = log[game.mode], level = game.level;
+    if (game.rush) {
+        saveRush(log, game);
+        return [];
+    }
     if (game.endless) {
         saveEndless(log, game);
         return [];
