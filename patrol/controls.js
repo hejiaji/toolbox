@@ -8,7 +8,7 @@ const directions = {
 
 export function move(game, index, dx, dy) {
     const p = game.players[index];
-    if (!p.hp) return;
+    if (!p.hp || p.respawn) return;
     const duo = game.mode === 'duo';
     const u = Math.min(1, 1 / game.aspect);
     const edge = (duo ? .085 : .126) * u;

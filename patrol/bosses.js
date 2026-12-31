@@ -1,30 +1,30 @@
 // The order here is also the permanent campaign mission / badge ID (one-based).
 // Each number is a breakable part, including parts that emerge in later phases.
 export const bosses = [
-    ['UFO Scout', 'Track the moving cockpit', [45]],
-    ['Twin Satellites', 'Break both before they recharge', [23, 23]],
-    ['Alien Illusionist', 'Find the one with the gold ring', [48]],
-    ['Alien Mothership', 'Break both shield generators', [23, 23, 52]],
+    ['UFO Scout', 'Track the moving cockpit', [100]],
+    ['Twin Satellites', 'Break both before they recharge', [44, 44]],
+    ['Alien Illusionist', 'Find the one with the gold ring', [110]],
+    ['Alien Mothership', 'Break both shield generators', [40, 40, 108]],
 
-    ['Pirate Balloon', 'Pop all four balloons', [15, 15, 15, 15]],
-    ['Giant Crab', 'Blast the mines beside the claws', [20, 20]],
-    ['Sea Monster', 'Cut the arms before they grab you', [17, 17, 17, 17]],
-    ['Flying Aircraft Carrier', 'Destroy both engines', [26, 26, 58]],
+    ['Pirate Balloon', 'Pop all four balloons', [35, 35, 35, 35]],
+    ['Giant Crab', 'Blast the mines beside the claws', [37, 37]],
+    ['Sea Monster', 'Cut the arms before they grab you', [34, 34, 34, 34]],
+    ['Flying Aircraft Carrier', 'Destroy both engines', [46, 46, 114]],
 
-    ['Lava Turtle', 'Burst the water tanks to cool the shell', [9, 9, 9, 37]],
-    ['Magma Slime', 'Chase down every little slime', [18, 12, 12, 8, 8, 8, 8]],
+    ['Lava Turtle', 'Burst the water tanks to cool the shell', [21, 21, 21, 88]],
+    ['Magma Slime', 'Chase down every little slime', [44, 28, 28, 18, 18, 18, 18]],
     ['Fire Rhino', 'Line up with a rock, then dodge', [1, 1, 1]],
-    ['Fire Dragon', 'Fire into its mouth as it inhales', [62]],
+    ['Fire Dragon', 'Fire into its mouth as it inhales', [132]],
 
-    ['Snowman King', 'Shoot the snowballs back at him', [6, 6, 6, 6, 6]],
-    ['Frost Owl', 'Hit the wings when they spread', [28, 28]],
-    ['Ice Serpent', 'Follow the glowing scale', [67]],
-    ['Ice Robot', 'Break the knees to bring it down', [28, 28, 62]],
+    ['Snowman King', 'Shoot the snowballs back at him', [10, 10, 10, 10, 10]],
+    ['Frost Owl', 'Hit the wings when they spread', [47, 47]],
+    ['Ice Serpent', 'Follow the glowing scale', [162]],
+    ['Ice Robot', 'Break the knees to bring it down', [51, 51, 125]],
 
-    ['Electric Spider', 'Break the nodes in number order', [16, 16, 16, 16]],
+    ['Electric Spider', 'Break the nodes in number order', [38, 38, 38, 38]],
     ['Thunder Beast', 'Aim the storm at the glowing horn', [1, 1, 1, 1]],
-    ['Shadow Jet', 'It mirrors you! Catch it as it turns', [42]],
-    ['Storm Fortress', 'Stage 1 • Take out the cannons', [21, 21, 16, 16, 16, 52]],
+    ['Shadow Jet', 'It mirrors you! Catch it as it turns', [107]],
+    ['Storm Fortress', 'Stage 1 • Take out the cannons', [41, 41, 30, 30, 30, 120]],
 ].map(([name, hint, health]) => ({ name, hint, health }));
 
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
@@ -57,9 +57,9 @@ export function summonBoss(g, combat) {
         return { i, hp, maxHp: hp, active: false, flash: 0, radius: .069 };
     });
     const hp = parts.reduce((total, part) => total + part.hp, 0);
-    g.boss = { level: g.level, name, hint, hp, maxHp: hp, parts, age: 0, round: 0, fire: 2.8,
+    g.boss = { level: g.level, name, hint, hp, maxHp: hp, parts, age: 0, round: 0, fire: .78,
         supplies: 0, supplyAt: 9, phase: 0, enraged: false, flash: 0, locked: false, focus: 0,
-        counterAt: 2.6, turning: false,
+        counterAt: 1.95, counterIndex: 0, counterAim: null, turning: false,
         lane: .5, sequence: 0, clock: 0, cooldown: 0, charge: 0, offset: 0, lightning: 0, lowest: hp, flicker: [0, 0, 0] };
     // Give the introduction a clear playfield and preserve pickups from the last wave.
     g.hazards.length = g.enemies.length = g.bullets.length = 0;
@@ -229,7 +229,8 @@ function applyDamage(g, part, damage, owner, c) {
     const earned = Math.max(0, b.lowest - b.hp);
     b.lowest = Math.min(b.lowest, b.hp);
     c.event(g, 'hit', part, owner, earned * 10);
-    g.charge = Math.min(1, g.charge + earned * .005);
+    // Extra armor shouldn't refill the screen clear several times per fight.
+    g.charge = Math.min(1, g.charge + earned * Math.min(.005, .65 / b.maxHp));
     if (!b.enraged && majors.includes(b.level) && b.hp <= b.maxHp / 2) {
         b.enraged = true;
         c.event(g, 'rage', b);
@@ -248,7 +249,8 @@ function applyDamage(g, part, damage, owner, c) {
 
     const { parts, level } = b;
     const remaining = parts.filter(p => p.hp);
-    if (level === 2) b.reboot = 8;
+    // Leave time to cross the screen and finish a full satellite with the starter gun.
+    if (level === 2) b.reboot = b.rebootWindow = 10;
     if (level === 8) {
         // Fighters launch from each disabled engine. The tower then opens.
         for (const drift of [-.085, .085]) c.spawn(g, 'scout', part.x, part.y, drift);
@@ -256,6 +258,7 @@ function applyDamage(g, part, damage, owner, c) {
     if ([4, 8, 16].includes(level) && remaining.length === 1) {
         b.phase = 1;
         b.cooldown = level === 8 ? 1.65 : .7;
+        b.counterAim = null;
         b.hint = { 4: 'Shoot the crystal!', 8: 'Dodge the jets • Hit the tower', 16: 'Finish it • Aim at the visor!' }[level];
         g.bullets.length = g.hazards.length = 0;
         c.event(g, 'open', b);
@@ -269,7 +272,8 @@ function applyDamage(g, part, damage, owner, c) {
         b.phase++;
         b.hint = b.phase === 1 ? 'Stage 2 • Break the spinning armor' : 'Final stage • Blast the energy core!';
         b.cooldown = .7;
-        b.fire = 1.5;
+        b.fire = 1.1;
+        b.counterAim = null;
         g.bullets.length = g.hazards.length = 0;
         c.event(g, 'open', b);
     }
@@ -281,7 +285,7 @@ function applyDamage(g, part, damage, owner, c) {
 function baitAttack(g, b, dt, c) {
     const target = b.parts.find(p => p.hp);
     const rhino = b.level === 11;
-    const pilot = g.players.findIndex(p => p.hp && Math.abs(p.x - target.x) < unit(g) * .087);
+    const pilot = g.players.findIndex(p => p.hp && !p.respawn && Math.abs(p.x - target.x) < unit(g) * .087);
     if (b.cooldown > 0) {
         b.hint = b.success ? 'Direct hit!' : rhino ? 'Dodge when the lane turns red' : 'Missed! Aim at the lit horn';
         b.charge = Math.max(0, b.charge - dt * 2.5);
@@ -300,15 +304,16 @@ function baitAttack(g, b, dt, c) {
         }
         if (b.focus < 1) return;
         b.locked = true;
+        b.dodgeTime = 1.22 - target.i * (rhino ? .18 : .13);
         if (rhino || pilot >= 0) b.lane = target.x;
         b.clock = 0;
         b.owner = pilot;
         b.hint = 'Locked! Dodge now!';
     }
     b.clock += dt;
-    if (rhino) b.charge = clamp((b.clock - .82) / .4, 0, 1);
-    if (b.clock < 1.22) return;
-    const hit = g.players.findIndex(p => p.hp && Math.abs(p.x - b.lane) <= .10 * unit(g));
+    if (rhino) b.charge = clamp(1 - (b.dodgeTime - b.clock) / .4, 0, 1);
+    if (b.clock < b.dodgeTime) return;
+    const hit = g.players.findIndex(p => p.hp && !p.respawn && Math.abs(p.x - b.lane) <= .10 * unit(g));
     b.success = hit < 0 && (rhino || b.owner >= 0);
     b.focus = 0;
     b.locked = false;
@@ -336,7 +341,7 @@ function snowball(g, b, dt, c) {
     b.clock += dt;
     for (let i = 0; i < g.players.length; i++) {
         const p = g.players[i];
-        if (p.hp && Math.hypot((p.x - snow.x) * g.aspect, p.y - snow.y) < .084 * Math.min(g.aspect, 1)) {
+        if (p.hp && !p.respawn && Math.hypot((p.x - snow.x) * g.aspect, p.y - snow.y) < .084 * Math.min(g.aspect, 1)) {
             c.hurt(g, i);
             b.clock = 0;
             break;
@@ -435,48 +440,101 @@ function tactics(g, b, dt, c) {
 function attack(g, b, c) {
     const pilots = g.players.filter(p => p.hp);
     const lane = pilots[b.round % pilots.length].x;
-    const speed = .19 + .017 * g.difficulty + (b.enraged ? .055 : 0);
+    const speed = .258 + .014 * g.difficulty + (b.enraged ? .044 : 0);
     const alt = b.round % 2;
     const fan = (n, aim = .15, origin = b) => c.volley(g, origin, n, speed, aim);
     const live = b.parts.filter(p => p.active);
     switch (b.level) {
-        case 1: fan(1, .83); break;
-        case 2: live.forEach(p => fan(1, alt ? .9 : 0, p)); break;
-        case 3: fan(alt ? 3 : 1, .68, b.parts[0]); break;
-        case 4: live.forEach(p => fan(b.enraged ? 5 : 2, alt ? .76 : .1, p)); break;
-        case 5: c.hazard(g, 'mine', b.x + side(b.round) * .18 * unit(g), b.y + .12); break;
-        case 6: fan(1, .83); break;
-        case 7: fan(alt ? 3 : 1, .52); break;
+        case 1: fan(alt ? 3 : 1, 1); break;
+        case 2: live.forEach(p => fan(alt ? 2 : 1, alt ? .35 : 1, p)); break;
+        case 3:
+            // The real cockpit aims at a pilot while its decoys cover the outer lanes.
+            fan(3, .92, b.parts[0]);
+            if (alt) {
+                for (let i = 0; i < 3; i++) {
+                    if (i !== b.copy && !b.flicker[i]) fan(1, 0, { x: b.x + (i - 1) * .36 * b.w, y: b.y });
+                }
+            }
+            break;
+        case 4: live.forEach(p => fan(b.enraged ? 5 : 3, alt ? .16 : .9, p)); break;
+        case 5:
+            c.hazard(g, 'mine', lane, b.y + .04);
+            fan(alt ? 3 : 2, .8);
+            break;
+        case 6: fan(alt ? 2 : 3, .95); break;
+        case 7: fan(alt ? 3 : 4, alt ? .9 : .18); break;
         case 8:
             if (alt) c.hazard(g, 'mine', lane, b.y);
-            else fan(b.enraged ? 5 : 3, .52);
+            fan(b.enraged ? 5 : alt ? 2 : 3, alt ? .25 : .88);
             break;
         case 9:
             if (!b.phase) c.hazard(g, 'lava', lane);
-            else fan(3, .9);
+            fan(b.phase ? 5 : 2, .84);
             break;
-        case 10: live.forEach(p => fan(1, .5, p)); break;
-        case 11: if (!b.locked) c.hazard(g, 'asteroid', .5); break;
-        case 12: if (b.inhaling) fan(b.enraged ? 5 : 3, .12); break;
-        case 13: fan(2, .45); break;
-        case 14: if (!b.folded) c.hazard(g, 'ice', lane, .2); break;
-        case 15: fan(alt ? 3 : 2, .59, b.parts[0]); break;
+        case 10: live.forEach(p => fan(live.length === 1 ? 3 : 1, alt ? .5 : 1, p)); break;
+        case 11:
+            if (!b.locked) {
+                c.hazard(g, 'asteroid', lane);
+                if (b.cooldown === 0) fan(2, .6);
+            }
+            break;
+        case 12:
+            // The closing mouth already summons one or two lava lanes.
+            if (b.inhaling) fan(b.enraged ? 5 : 3, .42);
+            break;
+        case 13: fan(alt ? 3 : 2, .7); break;
+        case 14:
+            if (!b.folded) c.hazard(g, 'ice', lane, .2);
+            else fan(2, .84);
+            break;
+        case 15: fan(alt ? 4 : 3, .86, b.parts[0]); break;
         case 16:
-            if (b.phase) fan(b.enraged ? 5 : 3, .48);
+            if (b.phase) fan(b.enraged ? 5 : 3, .86);
             else live.forEach(p => c.hazard(g, 'ice', p.x, .26));
             break;
-        case 17: fan(3, .84, live[0]); break;
+        case 17:
+            if (alt) c.hazard(g, 'lightning', lane);
+            fan(3, .94, live[0]);
+            break;
         case 18: if (!b.locked) fan(2, .08); break;
-        case 19: fan(alt ? 3 : 1, .92); break;
+        case 19: fan(b.turning ? 3 : 5, alt ? .16 : 1); break;
         case 20:
             if (b.phase && alt) c.hazard(g, 'lightning', lane);
-            else if (b.phase) fan(b.enraged ? 6 : 4, .48);
-            else live.forEach(p => fan(2, .74, p));
+            if (b.phase) fan(b.enraged ? 5 : 4, alt ? .15 : .95);
+            else live.forEach(p => fan(3, .84, p));
             break;
         default: break;
     }
     b.round++;
-    b.fire = Math.max(1.38, 2.52 - .088 * g.difficulty - (b.enraged ? .44 : 0));
+    b.fire = Math.max(1.15, 2.16 - .073 * g.difficulty - (b.enraged ? .4 : 0));
+}
+
+// A boss can aim at either jet, but cannot track a dodge once the reticle appears.
+// The lure fights already have a lock and must keep a clear escape route.
+function counterShot(g, b, dt) {
+    if (bait(b.level) || b.cooldown || b.age < b.counterAt) return;
+    if (!b.counterAim) {
+        const pilots = g.players.filter(p => p.hp);
+        const pilot = pilots[b.counterIndex++ % pilots.length];
+        const duration = Math.max(.82, 1.1 - g.difficulty * .026);
+        const part = [2, 3, 10].includes(b.level) ? b.parts.find(p => p.active) : null;
+        b.counterAim = { x: pilot.x, y: pilot.y, left: duration, duration, part };
+    }
+    const lock = b.counterAim;
+    lock.left -= dt;
+    if (lock.part && !lock.part.hp) {
+        // Breaking the firing satellite or slime cancels its shot.
+        b.counterAim = null;
+        b.counterAt = b.age + 1.2;
+        return;
+    }
+    if (lock.left > 0) return;
+    const { x, y } = lock.part || b;
+    const dx = lock.x - x, dy = lock.y - y;
+    const travel = Math.max(.38, Math.hypot(dx * g.aspect, dy));
+    g.bullets.push({ x, y, vx: dx / travel, vy: dy / travel });
+    b.counterAim = null;
+    b.counterAt = b.age + (b.enraged ? 1.6 : 3.1 - .094 * g.difficulty);
 }
 
 export function updateBoss(g, dt, combat) {
@@ -496,16 +554,7 @@ export function updateBoss(g, dt, combat) {
     if (!b.hp || g.status !== 'playing') return;
     b.fire -= dt;
     if (b.fire <= 0) attack(g, b, combat);
-    // A pilot lingering in a single lane draws a slow, dodgeable shot.
-    if (!bait(b.level) && b.age >= b.counterAt) {
-        for (const p of g.players) {
-            if (p.hp && Math.abs(p.x - p.watchX) < .065 * unit(g)) {
-                combat.volley(g, { x: p.x, y: .16 }, 1, .32, 0);
-            }
-            p.watchX = p.x;
-        }
-        b.counterAt += 2.64;
-    }
+    counterShot(g, b, dt);
     if (b.age >= b.supplyAt) {
         b.supplyAt += 8;
         b.supplies++;

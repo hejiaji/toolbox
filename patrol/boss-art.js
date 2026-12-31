@@ -155,7 +155,7 @@ function guideLane(c, b, p, yMin, yMax) {
     }
     if (b.focus || hot) {
         disc(c, x, mid, .037, navy);
-        rim(c, x, mid, .033, shade, .008, hot ? Math.max(0, 1 - b.clock / 1.22) : b.focus);
+        rim(c, x, mid, .033, shade, .008, hot ? Math.max(0, 1 - b.clock / b.dodgeTime) : b.focus);
         if (hot) {
             cable(c, x, mid - .014, x, mid + .002, .008, '#fff');
             disc(c, x, mid + .015, .004, '#fff');
@@ -205,7 +205,7 @@ export function drawBoss(c, art, b, width, height) {
                 c.globalAlpha = p.hp ? 1 : .43;
                 sprite(c, art, 2, p.x, p.y - .029, .302);
                 c.restore();
-                if (!p.hp) rim(c, p.x, p.y, .068, '#ff7373', .012, b.reboot / 8);
+                if (!p.hp) rim(c, p.x, p.y, .068, '#ff7373', .012, b.reboot / b.rebootWindow);
             }
             break;
         case 3:

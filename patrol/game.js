@@ -1,6 +1,6 @@
 import { createGame, fitGame, missionCount, step, useSpecial as blast } from './engine.js';
 import { controls, move } from './controls.js';
-import { createScene, paintModes, paintBoss, paintPreview } from './art.js';
+import { createScene, paintModes, paintBoss, paintPreview, paintEnemy } from './art.js';
 import * as sound from './audio.js';
 import { setupOffline } from './offline.js';
 import { version } from './version.js';
@@ -77,6 +77,13 @@ async function refreshBosses() {
         if (canvas.isConnected) paintBoss(canvas, art, Number(canvas.dataset.boss));
     }
 }
+async function refreshEnemies() {
+    const portraits = panel.querySelectorAll('[data-enemy]');
+    if (!portraits.length || !await loadArt('enemies')) return;
+    for (const canvas of portraits) {
+        if (canvas.isConnected) paintEnemy(canvas, art.enemies);
+    }
+}
 refreshPlanes();
 loadArt('galaxy');
 loadArt('planets');
@@ -111,6 +118,7 @@ function dialog(kind, title, content) {
     panel.scrollTop = 0;
     audioUI();
     refreshBosses();
+    refreshEnemies();
 }
 function dismiss() {
     if (panel.open) panel.close();
@@ -254,7 +262,7 @@ async function begin(mode, level, levels, practice = false) {
     const loading = $('#loading');
     const timer = setTimeout(() => { loading.hidden = false; }, 170);
     const routes = !level ? worlds : levels ? levels.map(worldFor) : [worldFor(level)];
-    const needed = [...bossSheets, 'pilots', 'hazards', ...new Set(routes.map(w => scenery(w, mode)))];
+    const needed = [...bossSheets, 'pilots', 'hazards', 'enemies', ...new Set(routes.map(w => scenery(w, mode)))];
     if (routes.includes(worlds[0])) needed.push('planets');
     if (log.gear.aircraft !== 'classic') needed.push('fleet');
     const success = (await Promise.all(needed.map(loadArt))).every(Boolean);
