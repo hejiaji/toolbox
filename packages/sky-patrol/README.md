@@ -26,19 +26,21 @@ Offline installation requires HTTPS or localhost. The Mac's private HTTP preview
 
 * **Solo Patrol** — Drag anywhere to steer the shared plane. Lift to hold position. Collect stars to charge the lightning blast, then tap the bolt. On a keyboard, steer with WASD or the arrow keys and use Space to blast.
 * **Twin Jets** — Try landscape. Touch both sides to launch. Each player's drag stays assigned to its original side. Nolan flies on the left with WASD and Saiya on the right with the arrow keys. Fly close together for 1.25 seconds to fire a combined laser. The lightning blast fires automatically. A shield protects both jets for six seconds. Catch a heart to rescue a teammate before the eight-second revival timer runs out.
-* Both modes fire automatically. Dodge pink shots and marked lanes. Break the boss's two glowing targets, then aim for the crystal. Tap pause or press P to see your goals, resume or go home.
+* Both modes fire automatically. Follow gold rings for targets and the current hint at the bottom of the screen. For the Fire Rhino and Thunder Beast, fly into the blue lane and dodge when it turns red. Tap pause or press P to see the current objective, resume or go home.
 
 ## Missions
 
 Solo Patrol and Twin Jets each have 20 missions. The large home buttons continue the selected flight. Choose **Missions** to browse worlds, replay any unlocked mission or start at mission 1.
 
-| Missions | World | Hazard | Boss |
+Each mission ends with a different fight. Every fourth boss changes its attack pattern at half health.
+
+| Missions | World | Hazard | Bosses in mission order |
 | --- | --- | --- | --- |
-| 1–4 | Outer Space | Asteroids | Alien Mothership |
-| 5–8 | Tropical Islands | Floating mines | Giant Aircraft |
-| 9–12 | Volcano Valley | Lava columns | Fire Dragon |
-| 13–16 | Frozen Kingdom | Splitting ice clusters | Ice Robot |
-| 17–20 | Storm City | Lightning strikes | Storm Fortress |
+| 1–4 | Outer Space | Asteroids | UFO Scout, Twin Satellites, Alien Illusionist, Alien Mothership |
+| 5–8 | Tropical Islands | Floating mines | Pirate Balloon, Giant Crab, Sea Monster, Flying Aircraft Carrier |
+| 9–12 | Volcano Valley | Lava columns | Lava Turtle, Magma Slime, Fire Rhino, Fire Dragon |
+| 13–16 | Frozen Kingdom | Splitting ice clusters | Snowman King, Frost Owl, Ice Serpent, Ice Robot |
+| 17–20 | Storm City | Lightning strikes | Electric Spider, Thunder Beast, Shadow Jet, Storm Fortress |
 
 Earn a star for winning. On a winning flight, earn one more for collecting at least five stars and another for taking at most two hits solo or four hits as a team. Only your best rating per mission counts. Both campaigns contribute to a shared total of up to 120 stars.
 
@@ -54,6 +56,12 @@ Choose **Gear** to equip an aircraft, paint and weapon for both pilots. Aircraft
 
 **Flight log** shows campaign ratings, scores, Endless records and eight achievements. The browser saves this progress, the selected mission, equipment and sound setting locally for this address. Earlier saves retain unlocked missions and scores. A previously cleared mission earns one star when the next mission was unlocked.
 
+## Boss Rush and practice
+
+Clear a mission in either campaign to collect its badge and unlock that boss for both modes. Previously cleared missions count. Open **Boss Rush** and choose Solo Patrol or Twin Jets to face every collected boss in order without regular waves. Surviving pilots recover one heart between fights, up to three. Boss damage and victories earn points. Each boss has a speed bonus starting at 1,500 points that decreases by 50 per second. Each mode saves its own highest score and boss count in the Flight log.
+
+To practice a single fight, tap its badge in **Boss Rush** before choosing the number of players. Practice leaves records and campaign progress alone.
+
 ## Endless
 
-Choose **Endless** on the home screen, then pick Solo Patrol or Twin Jets. Survive four waves and defeat the boss to enter the next world. Your score and lives carry over. Each lap uses new mission patterns, and the difficulty increases until it reaches a cap. Each mode saves its own best score, highest wave and most bosses defeated. Endless leaves campaign progress unchanged.
+Choose **Endless** on the home screen, then pick Solo Patrol or Twin Jets. Each fight follows four waves from that boss’s mission. All 20 bosses appear once in a shuffled order before the next lap. The same boss cannot appear twice in a row. Your score and lives carry over, and the difficulty rises until it reaches a cap. Each mode saves its own best score, highest wave and most bosses defeated. Endless leaves campaign progress unchanged.

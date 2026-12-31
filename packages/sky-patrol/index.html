@@ -42,6 +42,9 @@
         <symbol id="infinity" viewBox="0 0 60 48">
             <path d="M30 24C20 8 5 7 5 24S20 40 30 24S55 8 55 24S40 40 30 24Z" stroke="currentColor" stroke-width="7" fill="none"/>
         </symbol>
+        <symbol id="bossMark" viewBox="0 0 48 48">
+            <path d="M2 6L15 14L24 8L33 14L46 6L42 33L32 41H16L6 33ZM9 20L14 29H22L20 24ZM39 20L28 24L26 29H34Z" fill-rule="evenodd"/>
+        </symbol>
         <symbol id="hangarIcon" viewBox="0 0 48 48">
             <path d="M19 17V10Q24 -5 29 10V17L46 28V34L29 28L27 39L33 43V47L24 45L15 47V43L21 39L19 28L2 34V28Z"/>
         </symbol>
@@ -87,6 +90,7 @@
                 <button data-action="missions"><svg><use href="#map"/></svg>Missions</button>
                 <button data-action="gear"><svg><use href="#hangarIcon"/></svg>Hangar<span id="total"><svg><use href="#star"/></svg><span>0</span></span></button>
                 <button data-action="endless"><svg><use href="#infinity"/></svg>Endless</button>
+                <button data-action="rush"><svg><use href="#bossMark"/></svg>Boss Rush</button>
             </nav>
             <div id="offline" role="status"></div>
         </section>
@@ -100,6 +104,8 @@
                 <button class="mission" data-action="missions" aria-label="Choose mission"><svg><use href="#map"/></svg><span></span></button>
                 <button class="special" id="bolt" data-action="special" aria-label="Lightning blast"><svg><use href="#zap"/></svg></button>
                 <div id="bossbar" hidden><div></div></div>
+                <div id="boss-tip" role="status" hidden><svg aria-hidden="true"><use href="#bossMark"/></svg><span></span></div>
+                <div id="boss-intro" hidden><small></small><strong></strong></div>
                 <div id="hints"></div>
                 <div id="callout" role="status"></div>
             </div>

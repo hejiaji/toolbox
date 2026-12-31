@@ -1,16 +1,15 @@
+import { drawBoss } from './boss-art.js';
 import { drawBeams, drawHazards, drawMissile } from './effects.js';
+export { paintBoss } from './boss-art.js';
 
 // Rectangles in the shared transparent aircraft sheets. Nose is up for players.
 const cells = {
     prop: [74, 26, 596, 385], red: [711, 43, 431, 308],
     blue: [45, 434, 384, 291], drone: [466, 462, 322, 250],
-    amber: [819, 436, 393, 288], boss: [23, 748, 1207, 477],
-    aircraft: [30, 6, 1026, 358], dragon: [4, 364, 1078, 330],
-    robot: [30, 695, 1026, 340], fortress: [4, 1036, 1078, 404],
+    amber: [819, 436, 393, 288],
     falcon: [14, 83, 599, 502], falcon2: [634, 83, 599, 502],
     comet: [14, 685, 607, 443], comet2: [633, 685, 612, 443],
 };
-const bosses = ['boss', 'aircraft', 'dragon', 'robot', 'fortress'];
 
 export function sprite(ctx, art, name, x, y, width, height) {
     const cell = cells[name];
@@ -53,13 +52,6 @@ function aircraft(art, gear, duo, index) {
 function placeShip(ctx, image, x, y, width) {
     const height = width * image.height / image.width;
     ctx.drawImage(image, x - width / 2, y - height / 2, width, height);
-}
-
-export function paintBoss(canvas, art, index) {
-    const { width, height } = canvas;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, width, height);
-    sprite(ctx, index ? art.bosses : art.planes, bosses[index], width / 2, height / 2, width * .97);
 }
 
 export function paintPreview(canvas, art, gear) {
@@ -234,27 +226,6 @@ function enemy(c, sheet, e, x, y, w, h, drones) {
     sprite(c, sheet, kind, 0, 0, w, h);
     if (e.flash > 0) glow(c, 0, 0, w * .6, white);
     c.restore();
-}
-
-function boss(c, art, index, b, w, h, t) {
-    const bx = b.x * w, by = b.y * h, bw = b.w * w, bh = b.h * h;
-    sprite(c, index ? art.bosses : art.planes, bosses[index], bx, by, bw, bh);
-    for (const [i, part] of b.parts.entries()) {
-        const x = part.x * w, y = part.y * h;
-        const radius = bw * (i < 2 ? .061 : .073);
-        if (part.hp <= 0) {
-            glow(c, x, y, radius * 1.4, '#230a46');
-            circle(c, x, y, radius * .83, '#251334f2');
-            ring(c, x, y, radius * .71, '#55204c', radius * .09);
-            ring(c, x, y, radius * .38, '#a84a45', radius * .075);
-            continue;
-        }
-        if (i === 2 && !b.open) continue;
-        glow(c, x, y, radius * 1.5, part.flash ? white : i < 2 ? '#ffa7008a' : '#ff46c9bb');
-        const pulse = radius * (1.08 + .05 * Math.sin(t * 5));
-        ring(c, x, y, pulse, '#470e53a0', radius * .12);
-        ring(c, x, y, pulse, i < 2 ? '#ffec94' : '#fff0fb', radius * .07, part.hp / part.maxHp);
-    }
 }
 
 function jetstream(c, x, y, size, tint, t, jet) {
@@ -435,7 +406,7 @@ export function createScene(canvas, art, game, sky) {
             enemy(c, art.planes, e, e.x * w, e.y * h + Math.sin(t * 3 + e.x * 7) * u * .005,
                 e.w * w, e.h * h, duo || space);
         }
-        if (g.boss && g.status !== 'won') boss(c, art, g.worldIndex, g.boss, w, h, t);
+        if (g.boss && g.status !== 'won') drawBoss(c, art, g.boss, w, h);
         for (const item of g.pickups) {
             bonus(c, item.kind, item.x * w, item.y * h, u * (item.kind === 'star' ? .031 : .044), t);
         }

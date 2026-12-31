@@ -4,13 +4,15 @@ import { createScene, paintModes, paintBoss, paintPreview } from './art.js';
 import * as sound from './audio.js';
 import { setupOffline } from './offline.js';
 
-import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, equip, modes } from './progress.js';
-import { icon, button, pad, howTo, pauseMenu, missionPicker, endlessMenu, hangarMenu, summary } from './menus.js';
+import { worlds, worldFor, scenery, readLog, recordFlight, allStars, saveEndless, saveRush, rushLevels, equip, modes } from './progress.js';
+import { icon, button, pad, howTo, pauseMenu, missionPicker, endlessMenu, rushMenu, hangarMenu, summary, highScore } from './menus.js';
+import { bosses } from './bosses.js';
 
 const $ = selector => document.querySelector(selector);
 const home = $('#hangar'), sky = $('#sky'), canvas = $('#board'), panel = $('#panel');
 const pilots = [$('.nolan'), $('.saiya')], hearts = $('.scorebox .lives');
 const score = $('#score'), bolt = $('#bolt'), bossbar = $('#bossbar'), hints = $('#hints');
+const bossTip = $('#boss-tip'), intro = $('#boss-intro');
 const message = $('#callout'), mission = $('.mission span');
 const names = ['Nolan', 'Saiya'];
 const storage = 'ns-sky-patrol.1';
@@ -39,9 +41,10 @@ const atMenu = () => state === 'menu' && !panel.open;
 const checkOffline = setupOffline(atMenu, () => !unsaved);
 panel.addEventListener('close', () => { if (atMenu()) checkOffline(); });
 let mapMode = 'solo', fromPause = false;
-let rewards, previousBest, lastWave;
+let rewards, newBadge, previousBest, lastWave, lastLevel;
 const joined = new Set();
 const art = {}, loadingArt = {};
+const bossSheets = ['planes', 'bosses', 'rivals', 'titans'];
 function loadArt(key) {
     if (!loadingArt[key]) {
         const image = new Image();
@@ -63,6 +66,13 @@ async function refreshPlanes() {
     paintModes(art, log.gear);
     for (const canvas of panel.querySelectorAll('[data-ship]')) {
         paintPreview(canvas, art, { ...log.gear, aircraft: canvas.dataset.ship });
+    }
+}
+async function refreshBosses() {
+    const portraits = panel.querySelectorAll('[data-boss]');
+    if (!portraits.length || !(await Promise.all(bossSheets.map(loadArt))).every(Boolean)) return;
+    for (const canvas of portraits) {
+        if (canvas.isConnected) paintBoss(canvas, art, Number(canvas.dataset.boss));
     }
 }
 refreshPlanes();
@@ -97,6 +107,7 @@ function dialog(kind, title, content) {
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
     audioUI();
+    refreshBosses();
 }
 function dismiss() {
     if (panel.open) panel.close();
@@ -118,8 +129,8 @@ function exit() {
 }
 function pause() {
     if (!game || panel.open || state === 'ending' || state === 'loading') return;
-    if (game.endless && state === 'playing') {
-        saveEndless(log, game);
+    if ((game.endless || game.rush) && !game.practice && state === 'playing') {
+        recordFlight(log, game);
         save();
     }
     dialog('pause', 'Paused', pauseMenu(game, log[game.mode]));
@@ -129,10 +140,6 @@ function missions(mode, index = Math.floor((log[mode].level - 1) / 4)) {
     if (currentPanel !== 'missions') fromPause = currentPanel === 'pause';
     mapMode = mode;
     dialog('missions', game ? modes[mode] : 'Missions', missionPicker(log, mode, index, !game));
-    const canvas = $('.destination canvas');
-    loadArt(index ? 'bosses' : 'planes').then(loaded => {
-        if (loaded && canvas.isConnected) paintBoss(canvas, art, index);
-    });
 }
 
 function hangar(page) {
@@ -144,12 +151,14 @@ function hangar(page) {
 
 function result() {
     const win = game.status === 'won', last = game.level === missionCount;
-    const title = game.endless ? 'Flight complete!' : win ? last ? 'Sky champions!' : 'Mission complete!' : 'Try again!';
-    dialog('result', title, summary(game, log[game.mode], rewards, last, game.score > previousBest));
+    const title = game.practice ? win ? 'Boss defeated!' : 'Try again!' : game.rush ? win ? 'Rush complete!' : 'Rush over!' :
+        game.endless ? 'Flight complete!' : win ? last ? 'Sky champions!' : 'Mission complete!' : 'Try again!';
+    dialog('result', title, summary(game, log[game.mode], rewards, last, game.score > previousBest, newBadge));
 }
 function finish() {
     state = 'ending';
     input.reset();
+    newBadge = !game.rush && !game.endless && game.status === 'won' && !rushLevels(log).includes(game.level);
     rewards = recordFlight(log, game);
     save();
     endTime = .95;
@@ -191,7 +200,7 @@ function resize() {
     renderer.draw(game, game.time, 0, state === 'ready');
 }
 
-async function begin(mode, level) {
+async function begin(mode, level, levels, practice = false) {
     if (state === 'loading') return;
     cancelAnimationFrame(frameId);
     input.reset();
@@ -199,13 +208,10 @@ async function begin(mode, level) {
     dismiss();
     const loading = $('#loading');
     const timer = setTimeout(() => { loading.hidden = false; }, 170);
-    const world = worldFor(level || 1);
-    const skyKey = scenery(world, mode);
-    const needed = ['planes', 'pilots', 'hazards', skyKey];
-    if (level <= 4) needed.push('planets');
-    if (!level || level > 4) needed.push('bosses');
+    const routes = !level ? worlds : levels ? levels.map(worldFor) : [worldFor(level)];
+    const needed = [...bossSheets, 'pilots', 'hazards', ...new Set(routes.map(w => scenery(w, mode)))];
+    if (routes.includes(worlds[0])) needed.push('planets');
     if (log.gear.aircraft !== 'classic') needed.push('fleet');
-    if (!level) needed.push(...worlds.slice(1).map(w => scenery(w, mode)));
     const success = (await Promise.all(needed.map(loadArt))).every(Boolean);
     clearTimeout(timer);
     loading.hidden = true;
@@ -216,12 +222,13 @@ async function begin(mode, level) {
         return;
     }
     const duo = mode === 'duo';
-    game = createGame(mode, level, log.gear);
+    game = createGame(mode, level, log.gear, levels);
+    game.practice = practice;
     mapMode = mode;
-    renderer = createScene(canvas, art, game, skyKey);
-    previousBest = game.endless ? log[mode].endless.score : log[mode].best[level] || 0;
-    lastWave = 0;
-    if (!game.endless) {
+    renderer = createScene(canvas, art, game, scenery(worldFor(game.level), mode));
+    previousBest = highScore(game, log[mode]);
+    lastLevel = lastWave = -1;
+    if (!game.endless && !game.rush) {
         log[mode].level = level;
         save();
     }
@@ -229,7 +236,7 @@ async function begin(mode, level) {
     home.hidden = true;
     sky.hidden = false;
     sky.className = mode;
-    sky.setAttribute('aria-label', modes[mode] + (game.endless ? ' Endless' : ''));
+    sky.setAttribute('aria-label', modes[mode] + (practice ? ' Practice' : game.rush ? ' Boss Rush' : game.endless ? ' Endless' : ''));
     hints.hidden = false;
     hints.innerHTML = (duo ? ['Drag left side', 'Drag right side'] : ['Drag to fly']).map(label =>
         '<div class="hint">' + icon('swipe') + label + '</div>').join('');
@@ -249,12 +256,15 @@ function lives(el, hp) {
         '<svg class="' + (i >= hp ? 'empty' : '') + '"><use href="#heart"/></svg>').join('');
 }
 function hud() {
-    if (lastWave !== game.totalWaves) {
+    if (lastWave !== game.totalWaves || lastLevel !== game.level) {
         lastWave = game.totalWaves;
-        mission.innerHTML = '<small>' + worldFor(game.level).name + '</small>' +
-            (game.endless ? '∞ Wave ' + lastWave : 'Mission ' + game.level);
-        mission.parentElement.disabled = game.endless;
-        mission.parentElement.setAttribute('aria-label', game.endless ? 'Endless wave ' + lastWave : 'Choose mission');
+        lastLevel = game.level;
+        const stage = game.practice ? 'Practice' : game.rush ? 'Boss ' + (game.bosses + 1) + ' / ' + game.rushLevels.length :
+            game.endless ? '∞ Wave ' + lastWave : 'Mission ' + game.level;
+        mission.innerHTML = '<small>' + worldFor(game.level).name + '</small>' + stage;
+        mission.parentElement.disabled = game.endless || game.rush;
+        mission.parentElement.setAttribute('aria-label', game.rush ? 'Boss Rush · ' + stage :
+            game.endless ? 'Endless wave ' + lastWave : 'Choose mission');
         if (game.endless && lastWave > 1) {
             saveEndless(log, game);
             save();
@@ -277,9 +287,16 @@ function hud() {
         if (name.textContent !== label) name.textContent = label;
         if (duo) lives(pilot.querySelector('.lives'), p.hp);
     });
-    bossbar.hidden = !game.boss;
-    sky.classList.toggle('boss', !!game.boss);
-    if (game.boss) bossbar.firstElementChild.style.transform = 'scaleX(' + game.boss.hp / game.boss.maxHp + ')';
+    const boss = state === 'playing' && game.boss;
+    bossbar.hidden = bossTip.hidden = !boss;
+    intro.hidden = !boss || boss.age >= 1.8;
+    sky.classList.toggle('boss', !!boss);
+    sky.classList.toggle('enraged', !!boss?.enraged);
+    if (boss) {
+        bossbar.firstElementChild.style.transform = 'scaleX(' + boss.hp / boss.maxHp + ')';
+        const hint = boss.hint || bosses[game.level - 1].hint;
+        if (bossTip.lastElementChild.textContent !== hint) bossTip.lastElementChild.textContent = hint;
+    }
 }
 
 const effects = { shoot: 'shot', hit: 'hit', kill: 'pop', break: 'pop', star: 'star', boost: 'boost', damage: 'damage',
@@ -289,25 +306,34 @@ function react() {
         renderer.burst(event);
         if (event.type === 'boss') {
             sound.scene('boss');
-            notify(worldFor(game.level).boss + '!');
+            intro.firstElementChild.textContent = game.practice ? 'PRACTICE' :
+                game.rush ? 'BOSS RUSH · ' + (game.bosses + 1) + ' / ' + game.rushLevels.length :
+                game.endless ? 'ENDLESS · BOSS ' + (game.bosses + 1) : 'MISSION ' + game.level + ' · BOSS';
+            intro.lastElementChild.textContent = bosses[game.level - 1].name;
         }
         if (event.type === 'team') {
             notify('Team laser!');
-            if (!log.linked) { log.linked = true; save(); }
+            if (!game.practice && !log.linked) { log.linked = true; save(); }
         }
-        if (event.type === 'rescue' && !log.rescued) { log.rescued = true; save(); }
+        if (event.type === 'rescue' && !game.practice && !log.rescued) { log.rescued = true; save(); }
+        if (event.type === 'rage') notify('Power surge!');
         if (event.type === 'shield' && game.mode === 'duo' && !game.shieldTipShown) {
             game.shieldTipShown = true;
             notify('Shared shield!');
         }
-        if (event.type === 'clear') notify('Boss defeated!');
+        if (event.type === 'clear') {
+            if (game.rush) {
+                saveRush(log, game);
+                save();
+            }
+            notify('Boss defeated!');
+        }
         if (event.type === 'sector') {
             const world = worldFor(game.level);
             renderer = createScene(canvas, art, game, scenery(world, game.mode));
             sound.scene(game.mode);
-            notify(world.name);
+            if (!game.rush) notify(world.name);
         }
-        if (event.type === 'open') notify('Hit the crystal!');
         if (event.type === 'special') notify(game.mode === 'duo' ? 'Team blast!' : 'Lightning!');
         if (event.type === 'revive') notify(names[event.owner] + ' is back!');
         if (event.type === 'down' && game.status !== 'lost') notify('Catch a heart to rescue ' + names[event.owner] + '!');
@@ -388,6 +414,19 @@ document.addEventListener('click', event => {
             refreshPlanes();
             break;
         case 'survival': begin(target.dataset.id, 0); break;
+        case 'rush': case 'practice': {
+            const practice = Number(target.dataset.id) || 0;
+            dialog('rush', practice ? 'Boss practice' : 'Boss Rush', rushMenu(log, practice));
+            refreshPlanes();
+            break;
+        }
+        case 'gauntlet': {
+            const levels = rushLevels(log);
+            const practice = Number(target.dataset.practice);
+            if (levels.includes(practice)) begin(target.dataset.id, practice, [practice], true);
+            else if (levels.length) begin(target.dataset.id, levels[0], levels);
+            break;
+        }
         case 'gear': hangar('gear'); break;
         case 'page': hangar(target.dataset.id); break;
         case 'equip':
@@ -407,7 +446,7 @@ document.addEventListener('click', event => {
         case 'mission':
             if (Number(target.dataset.level) <= log[mapMode].unlocked) begin(mapMode, Number(target.dataset.level));
             break;
-        case 'again': begin(game.mode, game.endless ? 0 : game.level); break;
+        case 'again': begin(game.mode, game.rush ? game.rushLevels[0] : game.endless ? 0 : game.level, game.rushLevels, game.practice); break;
         case 'next': begin(game.mode, game.level + 1); break;
         case 'special': special(); break;
         case 'reload': window.location.reload(); break;
